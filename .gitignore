@@ -1,0 +1,12 @@
+# SCL-licensed PDK and SCL proprietary documents -- never commit
+pdk/
+# generated
+tb/sim_build/
+tb/results.xml
+tb/__pycache__/
+__pycache__/
+*.vcd
+*.fst
+*.vvp
+openlane/runs/
+macros/*/runs/
