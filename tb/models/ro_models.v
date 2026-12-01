@@ -1,15 +1,10 @@
-// ro_models.v -- behavioural ring-oscillator models (SIMULATION ONLY).
-// Placeholder periods; update after SPICE characterisation.
-//
-// Each wrapper has the same ports as the hard macro it stands in for.
-// Half-periods are placeholders until SPICE results exist; the testbench
-// reads the actual per-instance value (u_m.half) through hierarchy.
+// Behavioural RO models for simulation only. Periods are placeholders until SPICE.
 `timescale 1ns/1ps
 
 module rt_ro_model #(
-    parameter real HALF_NS = 20.0,  // nominal half period
-    parameter real VAR     = 0.0,   // static mismatch, +/- fraction (uniform)
-    parameter real JIT_NS  = 0.0    // per-half-cycle jitter, +/- ns (uniform)
+    parameter real HALF_NS = 20.0,  // half period
+    parameter real VAR     = 0.0,   // static mismatch, +/- fraction
+    parameter real JIT_NS  = 0.0    // jitter per half cycle, +/- ns
 ) (
     input  wire en,
     output reg  out

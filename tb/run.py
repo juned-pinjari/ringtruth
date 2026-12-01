@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Run the cocotb regression with Icarus Verilog.
+"""Run the cocotb tests with Icarus Verilog.
 
-  python3 tb/run.py         full chip (banks A-D)
-  python3 tb/run.py --m1    M1 chip (bank A only)
-  python3 tb/run.py -k test_puf_pairs   run one test
+    python3 tb/run.py                   full chip (banks A-D)
+    python3 tb/run.py --m1              bank A only
+    python3 tb/run.py -k test_puf_pairs one test
 """
 import argparse
 import os
 import sys
 from pathlib import Path
 
-from cocotb_tools.runner import get_runner
+from cocotb_tools.runner import get_results, get_runner
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -43,10 +43,8 @@ def main():
         build_dir=build,
         testcase=args.testcase,
     )
-    # get_results raises / returns counts depending on cocotb version
-    from cocotb_tools.runner import get_results
     total, failed = get_results(res)
-    print(f"\n==> {total - failed}/{total} passed")
+    print(f"\n{total} tests, {failed} failed")
     sys.exit(1 if failed else 0)
 
 

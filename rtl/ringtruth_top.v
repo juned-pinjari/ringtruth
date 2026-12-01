@@ -1,8 +1,5 @@
-// ringtruth_top.v -- core-level top (inside the pad ring): digital core +
-// RO array. The pad frame is added at GDS level (see openlane/ and gds/).
-//
-// Default build = full chip (banks A-D). For the M1-only chip set
-// EN_B = EN_C = EN_D = 0.
+// Core-level top: digital core + RO array (pad frame is added at GDS level).
+// For the M1-only chip set EN_B = EN_C = EN_D = 0.
 `timescale 1ns/1ps
 `default_nettype none
 

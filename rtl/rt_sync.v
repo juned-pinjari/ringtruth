@@ -1,11 +1,10 @@
-// rt_sync.v -- 2-flop synchronizer (per-bit; use only for independent
-// single-bit signals or quasi-static buses).
+// Two-flop synchronizer.
 `timescale 1ns/1ps
 `default_nettype none
 
 module rt_sync #(
-    parameter integer   W       = 1,
-    parameter [W-1:0]   RST_VAL = {W{1'b0}}
+    parameter integer W       = 1,
+    parameter [W-1:0] RST_VAL = {W{1'b0}}
 ) (
     input  wire         clk,
     input  wire         rst_n,
@@ -13,6 +12,7 @@ module rt_sync #(
     output wire [W-1:0] q
 );
     reg [W-1:0] s1, s2;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             s1 <= RST_VAL;
@@ -22,6 +22,7 @@ module rt_sync #(
             s2 <= s1;
         end
     end
+
     assign q = s2;
 endmodule
 

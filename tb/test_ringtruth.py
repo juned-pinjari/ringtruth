@@ -1,8 +1,4 @@
-"""cocotb tests for ringtruth_top (RTL + behavioural RO models).
-
-Run:  python3 tb/run.py            (all tests, full chip A-D)
-      python3 tb/run.py --m1       (M1 build: bank A only)
-"""
+"""cocotb tests for ringtruth_top with behavioural RO models. Run via tb/run.py."""
 import os
 import random
 
@@ -23,9 +19,9 @@ BANK_A = [f"u_a{i}" for i in range(8)]
 BANK_B = [f"u_b{i}" for i in range(8)]
 
 
-# ----------------------------------------------------------------- helpers
+# Helpers
 async def spi_xfer(dut, tx_bytes):
-    """Full-duplex mode-0 transfer, returns the bytes read on MISO."""
+    """SPI mode-0 transfer. Returns the bytes read on MISO."""
     rx = []
     dut.cs_n.value = 0
     await Timer(SCLK_HALF_NS, unit="ns")
@@ -66,7 +62,7 @@ async def setup(dut):
 
 
 def ro_half(dut, flat_idx):
-    """Actual half period (ns) of a model instance, read via hierarchy."""
+    """Half period (ns) of an RO model instance."""
     ro = dut.u_ro
     if flat_idx < 8:
         inst = getattr(ro, BANK_A[flat_idx])
@@ -82,15 +78,14 @@ def ro_half(dut, flat_idx):
 async def measure(dut, sel_a, window, mode=M_SINGLE, sel_b=1):
     await wr(dut, A["SEL_A"], sel_a)
     await wr(dut, A["SEL_B"], sel_b)
-    await wr(dut, A["WIN_L"], window & 0xFF, (window >> 8) & 0xFF)  # burst
+    await wr(dut, A["WIN_L"], window & 0xFF, (window >> 8) & 0xFF)
     await wr(dut, A["CTRL"], (mode << 1) | 1)
-    # wait on the DONE pin, with a generous bound
     for _ in range(window + 4000):
         await RisingEdge(dut.ref_clk)
         if int(dut.done.value):
             break
     assert int(dut.done.value) == 1, "DONE never asserted"
-    raw = await rd(dut, A["CNTA"], 6)  # burst A0..B2
+    raw = await rd(dut, A["CNTA"], 6)
     ca = raw[0] | raw[1] << 8 | raw[2] << 16
     cb = raw[3] | raw[4] << 8 | raw[5] << 16
     st = await rd(dut, A["STATUS"])
@@ -102,13 +97,13 @@ def expected_count(half_ns, window):
     return t_win / (2 * half_ns * 4)
 
 
-# ------------------------------------------------------------------- tests
+# Tests
 @cocotb.test()
 async def test_reset_values(dut):
     await setup(dut)
     assert await rd(dut, A["CHIP_ID"]) == 0x52
     assert await rd(dut, A["VERSION"]) == 0x01
-    assert await rd(dut, A["CTRL"]) == (4 << 3)          # obs_k = 4, idle
+    assert await rd(dut, A["CTRL"]) == (4 << 3)
     assert await rd(dut, A["STATUS"]) == 0
     assert await rd(dut, A["SEL_A"]) == 0
     assert await rd(dut, A["SEL_B"]) == 1
@@ -125,13 +120,11 @@ async def test_scratch_and_back_to_back(dut):
     for v in [0x00, 0xFF, 0xA5, 0x5A, 0x01, 0x80]:
         await wr(dut, A["SCRATCH"], v)
         assert await rd(dut, A["SCRATCH"]) == v
-    # back-to-back with no idle beyond CS high time
     vals = [random.randrange(256) for _ in range(8)]
     for v in vals:
         await wr(dut, A["SCRATCH"], v)
         got = await rd(dut, A["SCRATCH"])
         assert got == v, f"{got:#x} != {v:#x}"
-    # read-only registers ignore writes
     await wr(dut, A["CHIP_ID"], 0x00)
     assert await rd(dut, A["CHIP_ID"]) == 0x52
 
@@ -139,15 +132,14 @@ async def test_scratch_and_back_to_back(dut):
 @cocotb.test()
 async def test_burst_write_read(dut):
     await setup(dut)
-    await wr(dut, A["SEL_A"], 0x13, 0x27, 0x34, 0x12)   # SEL_A, SEL_B, WIN_L, WIN_H
+    await wr(dut, A["SEL_A"], 0x13, 0x27, 0x34, 0x12)
     assert await rd(dut, A["SEL_A"], 4) == [0x13, 0x27, 0x34, 0x12]
-    # unmapped addresses read 0
     assert await rd(dut, 0x7E) == 0
 
 
 @cocotb.test()
 async def test_bank_a_counts(dut):
-    """Every bank-A RO: measured count within +/-2 of the ideal."""
+    """Each bank A RO count is within 2 of the ideal value."""
     await setup(dut)
     window = 400
     for idx in range(8):
@@ -156,7 +148,7 @@ async def test_bank_a_counts(dut):
         dut._log.info(f"RO {idx}: count={ca} expected={exp:.1f}")
         assert abs(ca - exp) <= 2, f"RO {idx}: {ca} vs {exp:.1f}"
         assert cb == 0
-        assert st & 0b0001_0010 == 0b10, f"status {st:#x}"  # done, no timeout
+        assert st & 0x12 == 0x02, f"status {st:#x}"
         assert int(dut.u_core.ro_en.value) == 0, "RO left running"
 
 
@@ -167,10 +159,8 @@ async def test_window_edges(dut):
         ca, _, st = await measure(dut, 0, window)
         exp = expected_count(ro_half(dut, 0), window)
         assert abs(ca - exp) <= 2, f"window {window}: {ca} vs {exp:.1f}"
-    # window = 0 behaves as 1
     ca, _, _ = await measure(dut, 0, 0)
     assert abs(ca - expected_count(ro_half(dut, 0), 1)) <= 2
-    # repeat measurement gives the same result (counters cleared between runs)
     c1, _, _ = await measure(dut, 3, 600)
     c2, _, _ = await measure(dut, 3, 600)
     assert abs(c1 - c2) <= 1
@@ -178,7 +168,7 @@ async def test_window_edges(dut):
 
 @cocotb.test()
 async def test_dead_ro_no_hang(dut):
-    """Selecting an absent / non-oscillating RO must finish with count 0."""
+    """A missing RO gives count 0 without hanging."""
     await setup(dut)
     for sel in [0x7F, 0x55]:
         ca, _, st = await measure(dut, sel, 50)
@@ -214,7 +204,7 @@ async def test_puf_pairs(dut):
 @cocotb.test(skip=not FULL)
 async def test_trng(dut):
     await setup(dut)
-    await wr(dut, A["TDIV"], 200)   # slower than one SPI read per byte
+    await wr(dut, A["TDIV"], 200)
     await wr(dut, A["CTRL"], (M_TRNG << 1) | 1)
     data = []
     for _ in range(32):
@@ -225,13 +215,13 @@ async def test_trng(dut):
         assert (await rd(dut, A["STATUS"])) & 0x04, "no TRNG byte"
         data.append(await rd(dut, A["TRNG"]))
         assert not ((await rd(dut, A["STATUS"])) & 0x04), "pop did not clear valid"
-    await wr(dut, A["CTRL"], 0x80 | (M_TRNG << 1))   # stop
+    await wr(dut, A["CTRL"], 0x80 | (M_TRNG << 1))
     assert int(dut.u_core.ro_en.value) == 0
     ones = sum(bin(x).count("1") for x in data)
     dut._log.info(f"TRNG bytes: {[hex(x) for x in data]}  ones={ones}/256")
     assert len(set(data)) > 8, "TRNG output looks stuck"
     assert 64 < ones < 192
-    # not reading for a while sets overflow
+    # Overflow when bytes are not read
     await wr(dut, A["TDIV"], 3)
     await wr(dut, A["CTRL"], (M_TRNG << 1) | 1)
     await ClockCycles(dut.ref_clk, 4 * 8 * 4)
@@ -241,7 +231,7 @@ async def test_trng(dut):
 
 @cocotb.test()
 async def test_free_run_obs_out(dut):
-    """FREE mode: OBS_OUT = RO / 2^k."""
+    """FREE mode: OBS_OUT period = RO period * 2^k."""
     await setup(dut)
     idx, k = 2, 3
     await wr(dut, A["SEL_A"], idx)
@@ -274,14 +264,13 @@ async def test_abort(dut):
     assert int(dut.u_core.ro_en.value) == 0
     st = await rd(dut, A["STATUS"])
     assert st & 0x03 == 0, f"status {st:#x}"
-    # engine usable afterwards
     ca, _, _ = await measure(dut, 1, 200)
     assert abs(ca - expected_count(ro_half(dut, 1), 200)) <= 2
 
 
 @cocotb.test()
 async def test_only_one_ro_enabled(dut):
-    """During a single-mode measurement exactly one RO is enabled."""
+    """Only the selected RO runs during a SINGLE measurement."""
     await setup(dut)
     await wr(dut, A["SEL_A"], 5)
     await wr(dut, A["WIN_L"], 100, 0)

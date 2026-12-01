@@ -10,3 +10,4 @@ __pycache__/
 *.vvp
 openlane/runs/
 macros/*/runs/
+*.bundle

@@ -1,8 +1,5 @@
-// rt_core.v -- synthesizable digital core: reset sync, SPI slave, register
-// file and measurement engine. The ring oscillators live outside (ro_array)
-// as hard macros; the core sees them only through ro_en / ro_out.
-//
-// Register map: see docs/regmap.md
+// Digital core: reset sync, SPI slave, registers and measurement engine.
+// Register map: docs/regmap.md
 `timescale 1ns/1ps
 `default_nettype none
 
@@ -10,7 +7,7 @@ module rt_core #(
     parameter integer N_RO   = 84,
     parameter integer D_BASE = 80,
     parameter integer N_D    = 4,
-    parameter [7:0]   CHIP_ID = 8'h52,   // 'R'
+    parameter [7:0]   CHIP_ID = 8'h52,
     parameter [7:0]   VERSION = 8'h01
 ) (
     input  wire            ref_clk,
@@ -33,14 +30,13 @@ module rt_core #(
                      A_PUF     = 7'h0E, A_TRNG    = 7'h0F, A_TDIV  = 7'h10,
                      A_SCRATCH = 7'h11;
 
-    // ---------------------------------------------- reset: async assert,
-    // synchronous release
+    // Reset: async assert, sync release
     reg [1:0] rst_sync;
     always @(posedge ref_clk or negedge rst_n_pad)
         if (!rst_n_pad) rst_sync <= 2'b00; else rst_sync <= {rst_sync[0], 1'b1};
     wire rst_n = rst_sync[1];
 
-    // ----------------------------------------------------------- SPI
+    // SPI
     wire       wr_en, rd_en;
     wire [6:0] wr_addr, rd_addr;
     wire [7:0] wr_data;
@@ -52,7 +48,7 @@ module rt_core #(
         .wr_en(wr_en), .wr_addr(wr_addr), .wr_data(wr_data),
         .rd_en(rd_en), .rd_addr(rd_addr), .rd_data(rd_data));
 
-    // ------------------------------------------------------ registers
+    // Registers
     reg [1:0]  mode;
     reg [3:0]  obs_k;
     reg [6:0]  sel_a, sel_b;
@@ -95,7 +91,7 @@ module rt_core #(
         end
     end
 
-    // ------------------------------------------------------- engine
+    // Measurement engine
     wire        busy, timeout, ovf_a, ovf_b, puf_bit, trng_valid, trng_ovf;
     wire [23:0] count_a, count_b;
     wire [7:0]  trng_data;
@@ -113,7 +109,7 @@ module rt_core #(
         .trng_bit(trng_bit),
         .ro_en(ro_en), .ro_out(ro_out), .obs_out(obs_out));
 
-    // ----------------------------------------------------- read mux
+    // Read mux
     always @(*) begin
         case (rd_addr)
         A_CHIP_ID: rd_data = CHIP_ID;
