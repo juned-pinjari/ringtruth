@@ -8,12 +8,12 @@ clock="${6:-}"; out="$(realpath -m "${7:-$RT_ROOT/build/pnr/$design}")"
 mkdir -p "$out"
 image="${OPENLANE_IMAGE:-efabless/openlane:2023.07.19}"
 
-# Router-only cell LEF: on-grid shapes plus via1 blockages from the cell GDS.
+# Router-only cell LEF: on-grid copy, metal abstract rebuilt from the cell GDS.
 cell_lef="$RT_ROOT/build/lef/core_c1d_router.lef"
 if [ ! -f "$cell_lef" ]; then
     mkdir -p "$(dirname "$cell_lef")"
     python3 "$RT_ROOT/scripts/fix_lef_grid.py" "$C1D_LEF/core_c1d.lef" "$RT_ROOT/build/lef/core_c1d_grid.lef"
-    python3 "$RT_ROOT/scripts/add_via_blockages.py" "$RT_ROOT/build/lef/core_c1d_grid.lef" \
+    python3 "$RT_ROOT/scripts/router_lef.py" "$RT_ROOT/build/lef/core_c1d_grid.lef" \
         "$C1D_GDS/core_c1d.gds" "$cell_lef"
 fi
 
