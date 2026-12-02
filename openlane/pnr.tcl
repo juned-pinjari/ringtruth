@@ -120,9 +120,9 @@ global_connect
 set_voltage_domain -name CORE -power VDD -ground VSS
 define_pdn_grid -name core -voltage_domain CORE -pins metal2
 add_pdn_ring   -grid core -layers {metal1 metal2} -widths {6 6} -spacings {4 4} -core_offsets {10 10}
-# 18 um: covers the whole 9 um cell rail on both sides of the row edge, so
-# routes in cell gaps stay clear of the filler rails inserted after routing.
-add_pdn_stripe -grid core -layer metal1 -width 18.0 -followpins -extend_to_core_ring
+# Fillers go in after routing; scripts/fix_fillers.py swaps any whose rails
+# would touch a route for a rail-less copy.
+add_pdn_stripe -grid core -layer metal1 -width 9.0 -followpins -extend_to_core_ring
 add_pdn_connect -grid core -layers {metal1 metal2}
 pdngen
 
