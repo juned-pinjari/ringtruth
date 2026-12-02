@@ -1,0 +1,9 @@
+ro,index,cell,stages,purpose,sta_period_ns,sta_mhz
+rt_ro_a0,0,INVR01,40,"inverter, min size (baseline)",28.296,35.34
+rt_ro_a1,1,INVR04,40,"inverter, 4x drive",26.613,37.58
+rt_ro_a2,2,NND201,30,"NAND2, nMOS stack",28.511,35.07
+rt_ro_a3,3,NOR201,20,"NOR2, pMOS stack",52.475,19.06
+rt_ro_a4,4,DELBUF,21,non-inverting buffer,50.004,20.00
+rt_ro_a5,5,XNR201,16,XNOR2 as inverter (complex cell),52.369,19.10
+rt_ro_a6,6,MX2101,21,"2:1 mux (complex, non-inverting)",49.228,20.31
+rt_ro_a7,7,INVR01,80,"inverter, 2x length of a0",55.430,18.04

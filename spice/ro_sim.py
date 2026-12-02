@@ -65,6 +65,9 @@ def netlist(stage, n, cwire_ff, corner, vdd, tstop_ns=1500):
     # enable NAND: IN1 = loop feedback, IN2 = EN
     lines.append(instance("EN", "NND201", {"IN1": f"n{n}", "IN2": "EN", "OUT1": "n0",
                                            "VDD": "VDD", "VSS": "VSS"}, pins))
+    # output buffer, as in the RO macros (scripts/gen_ro.py)
+    lines.append(instance("OUT", "INVR01", {"IN1": "n0", "OUT1": "out",
+                                            "VDD": "VDD", "VSS": "VSS"}, pins))
     for i in range(n):
         conn = {"VDD": "VDD", "VSS": "VSS", sig_in: f"n{i}", sig_out: f"n{i + 1}"}
         for p, v in tied.items():

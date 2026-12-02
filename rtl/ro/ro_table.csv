@@ -1,0 +1,9 @@
+ro,index,cell,stages,purpose
+rt_ro_a0,0,INVR01,40,"inverter, min size (baseline)"
+rt_ro_a1,1,INVR04,40,"inverter, 4x drive"
+rt_ro_a2,2,NND201,30,"NAND2, nMOS stack"
+rt_ro_a3,3,NOR201,20,"NOR2, pMOS stack"
+rt_ro_a4,4,DELBUF,21,non-inverting buffer
+rt_ro_a5,5,XNR201,16,XNOR2 as inverter (complex cell)
+rt_ro_a6,6,MX2101,21,"2:1 mux (complex, non-inverting)"
+rt_ro_a7,7,INVR01,80,"inverter, 2x length of a0"
