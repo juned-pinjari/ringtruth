@@ -1,9 +1,9 @@
 ro,index,cell,stages,purpose,sta_mhz,spice_nom_5.0v_mhz,spice_nom_4.5v_mhz,spice_nom_5.5v_mhz,spice_fast_5.0v_mhz,spice_slow_5.0v_mhz,spice_fs_5.0v_mhz,spice_sf_5.0v_mhz,sta_vs_spice_pct
-rt_ro_a0,0,INVR01,40,"inverter, min size (baseline)",35.34,42.23,38.33,45.84,72.58,50.60,85.06,44.30,-16.3
-rt_ro_a1,1,INVR04,40,"inverter, 4x drive",37.58,48.84,44.49,52.84,84.04,63.73,101.73,54.01,-23.1
-rt_ro_a2,2,NND201,30,"NAND2, nMOS stack",35.07,36.46,32.88,39.81,68.42,42.71,72.55,41.34,-3.8
-rt_ro_a3,3,NOR201,20,"NOR2, pMOS stack",19.06,20.57,,22.32,34.64,24.32,41.04,21.01,-7.3
-rt_ro_a4,4,DELBUF,21,non-inverting buffer,20.00,22.02,19.86,24.01,37.74,25.51,45.56,21.77,-9.2
-rt_ro_a5,5,XNR201,16,XNOR2 as inverter (complex cell),19.10,20.82,,22.59,34.61,25.19,,21.04,-8.3
-rt_ro_a6,6,ADNR01,20,AND-NOR (AB+C)' (complex cell),31.27,38.00,34.48,41.26,65.32,46.28,74.00,41.71,-17.7
-rt_ro_a7,7,INVR01,80,"inverter, 2x length of a0",18.04,21.60,,23.45,37.08,25.88,43.50,22.63,-16.5
+rt_ro_a0,0,INVR01,40,"inverter, min size (baseline)",35.34,42.23,38.33,45.84,70.62,44.47,74.67,42.82,-16.3
+rt_ro_a1,1,INVR04,40,"inverter, 4x drive",37.58,48.84,44.49,52.84,79.76,53.44,85.71,50.71,-23.1
+rt_ro_a2,2,NND201,30,"NAND2, nMOS stack",35.07,36.46,32.88,39.81,67.13,38.76,66.24,40.01,-3.8
+rt_ro_a3,3,NOR201,20,"NOR2, pMOS stack",19.06,20.57,18.68,22.32,33.63,21.47,36.15,20.30,-7.3
+rt_ro_a4,4,DELBUF,21,non-inverting buffer,20.00,22.02,19.86,24.01,37.43,22.62,40.30,21.39,-9.2
+rt_ro_a5,5,XNR201,16,XNOR2 as inverter (complex cell),19.10,20.82,18.90,22.59,33.33,21.90,36.83,20.19,-8.3
+rt_ro_a6,6,ADNR01,20,AND-NOR (AB+C)' (complex cell),31.27,38.00,34.48,41.26,62.87,40.49,65.18,39.66,-17.7
+rt_ro_a7,7,INVR01,80,"inverter, 2x length of a0",18.04,21.60,19.61,23.45,36.07,22.73,38.16,21.87,-16.5
