@@ -55,11 +55,11 @@ def plain_names(text):
     def rename(m):
         key = m.group(0)
         if key not in names:
-            base = re.sub(r"\W", "_", m.group(1) + (m.group(2) or ""))
+            base = re.sub(r"\W", "_", m.group(1) + (m.group(2) or "").strip())
             names[key] = f"n_{base}_{len(names)}"
         return names[key]
 
-    return re.sub(r"\\(\S+)\s*(\[\d+\])?", rename, text), len(names)
+    return re.sub(r"\\(\S+)(\s*\[\d+\])?", rename, text), len(names)
 
 
 def main():
