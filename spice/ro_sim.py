@@ -23,6 +23,23 @@ MODELS = (PDK_TOP / "Analog_C1D/Open_Source_SCL_1.2micron_PDK/Open_Source_SCL_1.
           "open_source_scl_c1d/open_pdks/scl_c1d/libs.tech/ngpsice/model/hspice/models49/mos")
 CORNER_FILE = {"NOM": "tntp49_5v", "FAST": "bnbp49_5v", "SLOW": "wnwp49_5v",
                "FS": "bnwp49_5v", "SF": "wnbp49_5v"}
+FIXED_MODELS = ROOT / "build/models"
+
+
+def model_file(corner):
+    """Corner model, with CGDOM/CGSOM/CGBOM renamed to CGDO/CGSO/CGBO.
+
+    The kit's corner files misspell the overlap-capacitance parameters, so
+    ngspice ignores them and the corners come out too fast. The typical file
+    is already correct; the fix makes the others match it.
+    """
+    src = MODELS / CORNER_FILE[corner]
+    dst = FIXED_MODELS / CORNER_FILE[corner]
+    if not dst.exists():
+        FIXED_MODELS.mkdir(parents=True, exist_ok=True)
+        text = re.sub(r"\b(CG[DSB]O)M\b", r"\1", src.read_text(), flags=re.I)
+        dst.write_text(text)
+    return dst
 
 # Stage wiring: cell -> (signal input, tied inputs, output, inverting)
 # Tied inputs: 'H' = VDD, 'L' = VSS.
@@ -60,7 +77,7 @@ def netlist(stage, n, cwire_ff, corner, vdd, tstop_ns=1500):
     sig_in, tied, sig_out, _ = STAGES[stage]
     rail = {"H": "VDD", "L": "VSS"}
     lines = [
-        "* RingTruth RO", f".include {CDL}", f".include {MODELS / CORNER_FILE[corner]}",
+        "* RingTruth RO", f".include {CDL}", f".include {model_file(corner)}",
         f"VDD VDD 0 {vdd}", "VSS VSS 0 0",
         "VEN EN 0 PWL(0 0 2n 0 2.1n {vdd})".replace("{vdd}", str(vdd)),
     ]

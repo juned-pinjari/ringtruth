@@ -15,6 +15,7 @@
 #   THREADS    router threads (default 4)
 #   PAD_CELLS  cell types that get one empty site on each side (pin access)
 #   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
+#   GR_ONLY    stop after global routing and report congestion
 
 set scl      $::env(SCL)
 set design   $::env(DESIGN)
@@ -156,7 +157,11 @@ write_db $out/$design.place.odb
 
 # Routing
 set_routing_layers -signal metal1-metal2 -clock metal1-metal2
-global_route -allow_congestion -congestion_report_file $out/congestion.rpt
+global_route -allow_congestion -verbose -congestion_report_file $out/congestion.rpt
+if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
+    puts "GR_DONE"
+    exit
+}
 detailed_route -output_drc $out/route_drc.rpt -top_routing_layer metal2 \
     -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 0
 

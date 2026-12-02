@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the RingTruth pad frame from SCL's stock 3x3 mm frame.
 
-Swaps the pads listed in PADS for other SCL I/O cells. Each new pad uses the
+Swaps the pads listed in PAD_MAPS[size] for other SCL I/O cells. Each new pad uses the
 same placement as the stock pad it replaces; all C1D pad cells have their
 bond opening (layer 11) at the same offset, so openings stay where the
 bonding diagram expects them. Writes a GDS and a matching CDL for LVS.
 
-    python3 scripts/make_frame.py <out_dir>
+    python3 scripts/make_frame.py <out_dir> [3|4]      (die size in mm, default 4)
 """
 import os
 import re
@@ -15,19 +15,18 @@ from pathlib import Path
 
 import klayout.db as db
 
-FRAME = "frame3mmx3mm"
-# pad number -> (cell, net on the core side)
-PADS = {
-    2: ("IPAD3U", "REF_CLK"),
-    4: ("IPAD3U", "RST_N"),
-    6: ("IPAD3U", "SCLK"),
-    8: ("IPAD3U", "CS_N"),
-    10: ("IPAD3U", "MOSI"),
-    12: ("OPAD02", "MISO_N"),
-    14: ("OPAD02", "DONE_N"),
-    16: ("OPAD02", "OBS_N"),
-    18: ("OPAD02", "AUX_N"),
+# die size -> {pad number: (cell, signal)}
+PAD_MAPS = {
+    3: {2: ("IPAD3U", "REF_CLK"), 4: ("IPAD3U", "RST_N"), 6: ("IPAD3U", "SCLK"),
+        8: ("IPAD3U", "CS_N"), 10: ("IPAD3U", "MOSI"), 12: ("OPAD02", "MISO"),
+        14: ("OPAD02", "DONE"), 16: ("OPAD02", "OBS_OUT"), 18: ("OPAD02", "AUX_OUT")},
+    4: {2: ("IPAD3U", "REF_CLK"), 4: ("IPAD3U", "RST_N"), 6: ("IPAD3U", "SCLK"),
+        8: ("IPAD3U", "CS_N"), 10: ("IPAD3U", "MOSI"), 18: ("OPAD02", "MISO"),
+        20: ("OPAD02", "DONE"), 22: ("OPAD02", "OBS_OUT"), 24: ("OPAD02", "AUX_OUT")},
 }
+SIZE = int(sys.argv[2]) if len(sys.argv) > 2 else 4
+FRAME = f"frame{SIZE}mmx{SIZE}mm"
+PADS = PAD_MAPS[SIZE]
 LABEL_LAYER = (10, 7)   # metal2 label
 
 
