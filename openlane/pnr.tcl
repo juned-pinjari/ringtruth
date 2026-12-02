@@ -156,14 +156,14 @@ write_db $out/$design.place.odb
 # Routing
 set_routing_layers -signal metal1-metal2 -clock metal1-metal2
 # Compute pin access first so global routing plans around real access points.
-pin_access -bottom_routing_layer metal1 -top_routing_layer metal2
+pin_access
 global_route -allow_congestion -verbose -congestion_report_file $out/congestion.rpt
 if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
     puts "GR_DONE"
     exit
 }
-detailed_route -output_drc $out/route_drc.rpt -top_routing_layer metal2 \
-    -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 0
+detailed_route -output_drc $out/route_drc.rpt \
+    -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 1
 
 # Fillers after routing: they carry no signal pins, and inserting thousands
 # of them before routing slows pin access badly.

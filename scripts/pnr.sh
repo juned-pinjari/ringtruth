@@ -26,6 +26,6 @@ docker run --rm -u "$(id -u):$(id -g)" \
     -v "$RT_ROOT:$RT_ROOT" -w "$RT_ROOT" \
     -e SCL="$SCL" -e DESIGN="$design" -e NETLIST="$netlist" -e OUT="$out" \
     -e CELL_LEF="$cell_lef" -e TECH_LEF="$tech_lef" -e THREADS="${THREADS:-4}" -e PAD_CELLS="${PAD_CELLS:-}" -e ROW_PITCH="${ROW_PITCH:-100.8}" -e GR_ONLY="${GR_ONLY:-0}" -e CORE_W="$w" -e CORE_H="$h" -e DENSITY="$dens" -e CLOCK="$clock" \
-    "$image" openroad -exit "$RT_ROOT/openlane/pnr.tcl" > "$out/pnr.log" 2>&1 || true
+    "$image" "${OPENROAD_BIN:-openroad}" -exit "$RT_ROOT/openlane/pnr.tcl" > "$out/pnr.log" 2>&1 || true
 
 grep -E "Design area|worst slack|Total wire|violations|PNR_DONE|ERROR|\[ERROR" "$out/pnr.log" | tail -12
