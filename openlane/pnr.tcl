@@ -162,7 +162,7 @@ write_db $out/$design.place.odb
 set_routing_layers -signal metal1-metal2 -clock metal1-metal2
 # Compute pin access first so global routing plans around real access points.
 pin_access
-global_route -allow_congestion -verbose -congestion_report_file $out/congestion.rpt
+global_route -allow_congestion -congestion_iterations 5 -verbose -congestion_report_file $out/congestion.rpt
 if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
     puts "GR_DONE"
     exit
