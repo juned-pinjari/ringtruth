@@ -1,5 +1,5 @@
 # Place and route a hard block with OpenROAD, following SCL's C1D templates
-# (alternate rows removed for 2-metal routing channels).
+# (cell rows separated by routing channels, as SCL's template does).
 #
 # Environment:
 #   SCL        PDK sclc1d directory
@@ -11,6 +11,10 @@
 #   CLOCK      clock port (optional; CTS is skipped without it)
 #   PERIOD     clock period in ns (default 250)
 #   CELL_LEF   cell LEF (on-grid copy from scripts/fix_lef_grid.py)
+#   TECH_LEF   tech LEF (copy whose CORE site is 4.2 um wide, see scripts/pnr.sh)
+#   THREADS    router threads (default 4)
+#   PAD_CELLS  cell types that get one empty site on each side (pin access)
+#   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
 
 set scl      $::env(SCL)
 set design   $::env(DESIGN)
@@ -23,10 +27,49 @@ set period   [expr {[info exists ::env(PERIOD)] ? $::env(PERIOD) : 250}]
 set lib      $scl/digital_c1d/lib/c1d_core_typ.lib
 set fillers  {FILLER1 FILLER2 FILLER3 FILLER4 FILLER5}
 
+# Fill every gap in every row, widest filler first. Done by hand because the
+# fillers are not multiples of the 4.2 um placement site.
+proc fill_rows {names} {
+    set block [ord::get_db_block]
+    set masters {}
+    foreach n $names { lappend masters [[ord::get_db] findMaster $n] }
+    set masters [lsort -decreasing -command {apply {{a b} {expr {[$a getWidth] - [$b getWidth]}}}} $masters]
+    set spans [dict create]
+    foreach inst [$block getInsts] {
+        set b [$inst getBBox]
+        dict lappend spans [$b yMin] [list [$b xMin] [$b xMax]]
+    }
+    set k 0
+    foreach row [$block getRows] {
+        set rb [$row getBBox]
+        set y [$rb yMin]
+        set used [expr {[dict exists $spans $y] ? [lsort -integer -index 0 [dict get $spans $y]] : {}}]
+        lappend used [list [$rb xMax] [$rb xMax]]
+        set x [$rb xMin]
+        foreach span $used {
+            lassign $span x0 x1
+            while {$x < $x0} {
+                foreach m $masters {
+                    if {[$m getWidth] <= $x0 - $x} break
+                }
+                set inst [odb::dbInst_create $block $m "FILL_$k"]
+                $inst setOrient [$row getOrient]
+                $inst setLocation $x $y
+                $inst setPlacementStatus PLACED
+                set x [expr {$x + [$m getWidth]}]
+                incr k
+            }
+            if {$x1 > $x} { set x $x1 }
+        }
+    }
+    puts "fill_rows: $k fillers"
+}
+
 file mkdir $out
+set_thread_count [expr {[info exists ::env(THREADS)] ? $::env(THREADS) : 4}]
 
 read_liberty $lib
-read_lef $scl/digital_c1d/lef/tech_c1d.lef
+read_lef $::env(TECH_LEF)
 read_lef $::env(CELL_LEF)
 read_verilog $::env(NETLIST)
 link_design $design
@@ -41,14 +84,31 @@ initialize_floorplan -site CORE \
     -die_area  "0 0 $core_w $core_h" \
     -core_area "$m $m [expr {$core_w - $m}] [expr {$core_h - $m}]"
 
-set n 0
-foreach row [[ord::get_db_block] getRows] {
-    if {$n % 2} { odb::dbRow_destroy $row }
-    incr n
+# Rows: one cell row every ROW_PITCH um (k x 4.2), leaving a routing channel
+# between rows. All rows share one orientation, so cell pins (on a 4.2 um
+# grid) land on the same metal1 tracks in every row.
+set block [ord::get_db_block]
+set site  [[lindex [$block getRows] 0] getSite]
+set dbu   [$block getDbUnitsPerMicron]
+set rb    [[lindex [$block getRows] 0] getBBox]
+set x0    [$rb xMin]
+set nsite [[lindex [$block getRows] 0] getSiteCount]
+set y0    [$rb yMin]
+set ytop  [[$block getCoreArea] yMax]
+foreach row [$block getRows] { odb::dbRow_destroy $row }
+set row_pitch [expr {[info exists ::env(ROW_PITCH)] ? $::env(ROW_PITCH) : 100.8}]
+set step [expr {round($row_pitch * $dbu)}]
+set rowh [$site getHeight]
+set k 0
+for {set y $y0} {$y + $rowh <= $ytop} {incr y $step} {
+    odb::dbRow_create $block ROW_$k $site $x0 $y R0 HORIZONTAL $nsite [$site getWidth]
+    incr k
 }
+puts "Rows: $k"
 
-make_tracks metal1 -x_offset 0 -x_pitch 4.0 -y_offset 0 -y_pitch 4.0
-make_tracks metal2 -x_offset 0 -x_pitch 4.2 -y_offset 0 -y_pitch 4.2
+set m1_off [expr {($y0 + round(22.25 * $dbu)) % round(4.2 * $dbu) / double($dbu)}]
+make_tracks metal1 -x_offset 0 -x_pitch 4.2 -y_offset $m1_off -y_pitch 4.2
+make_tracks metal2 -x_offset 2.1 -x_pitch 4.2 -y_offset 0 -y_pitch 4.2
 place_pins -hor_layers metal1 -ver_layers metal2 -min_distance 20
 
 # Power
@@ -62,7 +122,24 @@ add_pdn_stripe -grid core -layer metal1 -width 9.0 -followpins -extend_to_core_r
 add_pdn_connect -grid core -layers {metal1 metal2}
 pdngen
 
-# Placement
+# Placement: target density at least 5% above the real row utilisation.
+set cell_area 0
+foreach inst [[ord::get_db_block] getInsts] {
+    set master [$inst getMaster]
+    set cell_area [expr {$cell_area + double([$master getWidth]) * [$master getHeight]}]
+}
+set row_area 0
+foreach row [[ord::get_db_block] getRows] {
+    set b [$row getBBox]
+    set row_area [expr {$row_area + double([$b dx]) * [$b dy]}]
+}
+set util [expr {$cell_area / $row_area}]
+set density [expr {min(0.95, max($density, $util + 0.05))}]
+puts [format "Row utilisation %.1f%%, placement density %.2f" [expr {100 * $util}] $density]
+if {[info exists ::env(PAD_CELLS)] && $::env(PAD_CELLS) ne ""} {
+    set_placement_padding -masters $::env(PAD_CELLS) -left 1 -right 1
+    puts "Padding: $::env(PAD_CELLS)"
+}
 global_placement -density $density
 detailed_placement -max_displacement {2000 500}
 check_placement
@@ -73,7 +150,8 @@ if {$clock ne ""} {
     detailed_placement -max_displacement {2000 500}
 }
 
-filler_placement $fillers
+fill_rows $fillers
+global_connect
 write_db $out/$design.place.odb
 
 # Routing

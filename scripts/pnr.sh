@@ -8,16 +8,24 @@ clock="${6:-}"; out="$(realpath -m "${7:-$RT_ROOT/build/pnr/$design}")"
 mkdir -p "$out"
 image="${OPENLANE_IMAGE:-efabless/openlane:2023.07.19}"
 
-cell_lef="$RT_ROOT/build/lef/core_c1d_grid.lef"
+# Router-only cell LEF: on-grid shapes plus via1 blockages from the cell GDS.
+cell_lef="$RT_ROOT/build/lef/core_c1d_router.lef"
 if [ ! -f "$cell_lef" ]; then
     mkdir -p "$(dirname "$cell_lef")"
-    python3 "$RT_ROOT/scripts/fix_lef_grid.py" "$C1D_LEF/core_c1d.lef" "$cell_lef"
+    python3 "$RT_ROOT/scripts/fix_lef_grid.py" "$C1D_LEF/core_c1d.lef" "$RT_ROOT/build/lef/core_c1d_grid.lef"
+    python3 "$RT_ROOT/scripts/add_via_blockages.py" "$RT_ROOT/build/lef/core_c1d_grid.lef" \
+        "$C1D_GDS/core_c1d.gds" "$cell_lef"
 fi
+
+tech_lef="$RT_ROOT/build/lef/tech_c1d_site.lef"
+site_w="${SITE_W:-4.2}"
+sed -E "/^SITE +CORE/,/^END +CORE/ s/SIZE[[:space:]]+0\.01 BY/SIZE $site_w BY/" \
+    "$C1D_LEF/tech_c1d.lef" > "$tech_lef"
 
 docker run --rm -u "$(id -u):$(id -g)" \
     -v "$RT_ROOT:$RT_ROOT" -w "$RT_ROOT" \
     -e SCL="$SCL" -e DESIGN="$design" -e NETLIST="$netlist" -e OUT="$out" \
-    -e CELL_LEF="$cell_lef" -e CORE_W="$w" -e CORE_H="$h" -e DENSITY="$dens" -e CLOCK="$clock" \
+    -e CELL_LEF="$cell_lef" -e TECH_LEF="$tech_lef" -e THREADS="${THREADS:-4}" -e PAD_CELLS="${PAD_CELLS:-}" -e ROW_PITCH="${ROW_PITCH:-100.8}" -e CORE_W="$w" -e CORE_H="$h" -e DENSITY="$dens" -e CLOCK="$clock" \
     "$image" openroad -exit "$RT_ROOT/openlane/pnr.tcl" > "$out/pnr.log" 2>&1 || true
 
 grep -E "Design area|worst slack|Total wire|violations|PNR_DONE|ERROR|\[ERROR" "$out/pnr.log" | tail -12

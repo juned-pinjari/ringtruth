@@ -5,5 +5,5 @@ rt_ro_a2,2,NND201,30,"NAND2, nMOS stack",28.511,35.07
 rt_ro_a3,3,NOR201,20,"NOR2, pMOS stack",52.475,19.06
 rt_ro_a4,4,DELBUF,21,non-inverting buffer,50.004,20.00
 rt_ro_a5,5,XNR201,16,XNOR2 as inverter (complex cell),52.369,19.10
-rt_ro_a6,6,MX2101,21,"2:1 mux (complex, non-inverting)",49.228,20.31
+rt_ro_a6,6,AOI401,20,AND-OR-INVERT (complex cell),57.864,17.28
 rt_ro_a7,7,INVR01,80,"inverter, 2x length of a0",55.430,18.04
