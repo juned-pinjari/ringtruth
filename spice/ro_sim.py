@@ -38,6 +38,7 @@ STAGES = {
     "DELBUF": ("IN1", {}, "OUT1", False),
     "MX2101": ("D0", {"D1": "L", "A0": "L"}, "OUT1", False),   # pass-gate mux: no gain
     "AOI401": ("A", {"B": "H", "C": "L", "D": "L"}, "OUT1", True),
+    "ADNR01": ("A", {"B": "H", "C": "L"}, "OUT1", True),
 }
 
 

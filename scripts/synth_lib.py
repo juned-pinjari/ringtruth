@@ -12,6 +12,8 @@ DONT_USE = [
     # 5+ input gates: some pins have no legal router access on 2 metals
     "AND501", "AND601", "AND701", "AND801", "NND501", "NND601", "NND701",
     "NOR501", "NOR601", "NOR701", "NOR801", "OR5101", "OR7101", "OR8101",
+    # pins the router cannot reach on 2 metals (found by scripts/pnr_iterate.py)
+    "AOI401", "NND300", "OR3101", "NND401",
 ]
 
 src, dst = sys.argv[1], sys.argv[2]

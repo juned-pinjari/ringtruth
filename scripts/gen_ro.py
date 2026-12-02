@@ -21,7 +21,7 @@ BANK_A = {
     "rt_ro_a3": ("NOR201", 20, "NOR2, pMOS stack"),
     "rt_ro_a4": ("DELBUF", 21, "non-inverting buffer"),
     "rt_ro_a5": ("XNR201", 16, "XNOR2 as inverter (complex cell)"),
-    "rt_ro_a6": ("AOI401", 20, "AND-OR-INVERT (complex cell)"),
+    "rt_ro_a6": ("ADNR01", 20, "AND-NOR (AB+C)' (complex cell)"),
     "rt_ro_a7": ("INVR01", 80, "inverter, 2x length of a0"),
 }
 
@@ -33,7 +33,7 @@ STAGE = {
     "NOR201": ("IN1", {"IN2": "en_n"}, "OUT1", True),
     "XNR201": ("IN1", {"IN2": "en_n"}, "OUT1", True),
     "DELBUF": ("IN1", {}, "OUT1", False),
-    "AOI401": ("A", {"B": "en", "C": "en_n", "D": "en_n"}, "OUT1", True),
+    "ADNR01": ("A", {"B": "en", "C": "en_n"}, "OUT1", True),
 }
 
 
