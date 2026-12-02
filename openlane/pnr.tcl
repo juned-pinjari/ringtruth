@@ -17,6 +17,7 @@
 #   PAD_ALL    1 = every cell gets one empty site on each side
 #   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
 #   GR_ONLY    stop after global routing and report congestion
+#   PIN_TCL    fixed pin positions and power-strap keep-outs (scripts/chip_plan.py)
 
 set scl      $::env(SCL)
 set design   $::env(DESIGN)
@@ -111,7 +112,12 @@ puts "Rows: $k"
 set m1_off [expr {($y0 + round(22.25 * $dbu)) % round(4.2 * $dbu) / double($dbu)}]
 make_tracks metal1 -x_offset 0 -x_pitch 4.2 -y_offset $m1_off -y_pitch 4.2
 make_tracks metal2 -x_offset 2.1 -x_pitch 4.2 -y_offset 0 -y_pitch 4.2
-place_pins -hor_layers metal1 -ver_layers metal2 -min_distance 20
+set strap_keepout {}
+if {[info exists ::env(PIN_TCL)] && $::env(PIN_TCL) ne ""} {
+    source $::env(PIN_TCL)
+} else {
+    place_pins -hor_layers metal1 -ver_layers metal2 -min_distance 20
+}
 
 # Power
 add_global_connection -net VDD -pin_pattern VDD -power
@@ -125,6 +131,30 @@ add_pdn_ring   -grid core -layers {metal1 metal2} -widths {6 6} -spacings {4 4} 
 add_pdn_stripe -grid core -layer metal1 -width 9.0 -followpins -extend_to_core_ring
 add_pdn_connect -grid core -layers {metal1 metal2}
 pdngen
+
+# Keep signal metal2 out of the areas where the chip-level power straps run
+# from the block edge to their core ring.
+set m2 [[[ord::get_db] getTech] findLayer metal2]
+set m1 [[[ord::get_db] getTech] findLayer metal1]
+set die [$block getDieArea]
+foreach k $strap_keepout {
+    lassign $k edge net x0 x1
+    set ys {}
+    foreach sw [[$block findNet $net] getSWires] {
+        foreach w [$sw getWires] {
+            if {[$w isVia] || [$w getTechLayer] ne $m1} continue
+            if {[$w getDX] > [$w getDY]} { lappend ys [list [$w yMin] [$w yMax]] }
+        }
+    }
+    set ys [lsort -integer -index 0 $ys]
+    if {$edge eq "bottom"} {
+        set ylo 0; set yhi [lindex $ys 0 1]
+    } else {
+        set ylo [lindex $ys end 0]; set yhi [$die yMax]
+    }
+    odb::dbObstruction_create $block $m2 [expr {round($x0 * $dbu)}] $ylo [expr {round($x1 * $dbu)}] $yhi
+    puts "Strap keep-out: $edge $net x $x0..$x1 y [expr {$ylo / double($dbu)}]..[expr {$yhi / double($dbu)}]"
+}
 
 # Placement: target density at least 5% above the real row utilisation.
 set cell_area 0

@@ -34,7 +34,7 @@ def main():
     sources = sorted((ROOT / "rtl").glob("*.v")) + [ROOT / "tb/models/ro_models.v"]
     top, module = "ringtruth_top", "test_ringtruth"
     if args.chip:
-        sources += [ROOT / "rtl/chip/ringtruth_chip.v", ROOT / C1D_VLOG]
+        sources += [ROOT / "rtl/chip/ringtruth_block.v", ROOT / "rtl/chip/ringtruth_chip.v", ROOT / C1D_VLOG]
         top, module = "ringtruth_chip", "test_chip"
     params = {"EN_B": en, "EN_C": en, "EN_D": en}
     if args.gls:
