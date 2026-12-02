@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Routed Verilog (with power pins) -> CDL for LVS, using SCL's verilog2spice.py.
 
-Pins left unconnected in the netlist (e.g. the outputs of CTS dummy loads)
-are first tied to their own unique net, because verilog2spice needs every
-cell pin to be connected.
+Two clean-ups run first, because verilog2spice cannot handle them:
+  * escaped identifiers (e.g. backslash-u_core.sel_a [0]) are renamed to plain
+    unique names (verilog2spice truncates them, merging unrelated nets);
+  * pins left unconnected (e.g. outputs of CTS dummy loads) get their own net.
 
     python3 scripts/block_cdl.py <routed_pwr.v> <out.cdl>
 """
@@ -47,9 +48,24 @@ def complete_pins(text, pins):
     return text, n
 
 
+def plain_names(text):
+    """Replace escaped identifiers (plus an optional bit select) with plain names."""
+    names = {}
+
+    def rename(m):
+        key = m.group(0)
+        if key not in names:
+            base = re.sub(r"\W", "_", m.group(1) + (m.group(2) or ""))
+            names[key] = f"n_{base}_{len(names)}"
+        return names[key]
+
+    return re.sub(r"\\(\S+)\s*(\[\d+\])?", rename, text), len(names)
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
-    text, n = complete_pins(open(src).read(), cell_pins())
+    text, renamed = plain_names(open(src).read())
+    text, n = complete_pins(text, cell_pins())
     with tempfile.NamedTemporaryFile("w", suffix=".v", delete=False) as f:
         f.write(text)
         tmp = f.name
@@ -61,7 +77,8 @@ def main():
     # point the .INCLUDE at the library CDL
     cdl = open(out).read().replace(".INCLUDE core_iolib_c1d.cdl", f".INCLUDE {CDL}")
     open(out, "w").write(cdl)
-    print(f"{out}: {n} unconnected pins tied off, {len(errors)} converter errors")
+    print(f"{out}: {renamed} escaped names renamed, {n} unconnected pins tied off, "
+          f"{len(errors)} converter errors")
     for e in errors[:5]:
         print(" ", e)
     sys.exit(1 if errors else 0)
