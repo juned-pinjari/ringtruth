@@ -88,17 +88,18 @@ module meas_engine #(
             ro_counter #(.CW(CW)) u_cnt_b (
                 .ro_clk(ro_clk_b), .clr(clr), .gate(gate_b),
                 .count(count_b), .ovf(ovf_b), .gate_ack(ack_b));
+            rt_sync u_ack_b_sync (.clk(clk), .rst_n(rst_n), .d(ack_b), .q(ack_b_s));
         end else begin : g_no_cnt_b
             assign count_b = {CW{1'b0}};
             assign ovf_b   = 1'b0;
             assign ack_b   = 1'b0;
+            assign ack_b_s = 1'b0;
         end
     endgenerate
 
     assign puf_bit = (count_a > count_b);
 
-    rt_sync #(.W(2)) u_ack_sync (
-        .clk(clk), .rst_n(rst_n), .d({ack_a, ack_b}), .q({ack_a_s, ack_b_s}));
+    rt_sync u_ack_a_sync (.clk(clk), .rst_n(rst_n), .d(ack_a), .q(ack_a_s));
 
     // OBS_OUT = RO A divided by 2^obs_k
     reg [6:0] obs_div;

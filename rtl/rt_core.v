@@ -18,7 +18,7 @@ module rt_core #(
     input  wire            mosi,
     output wire            miso,
     output wire            obs_out,
-    output wire            trng_bit,
+    output wire            aux_out,    // TRNG raw bit, or BUSY if no TRNG
     output wire            done,
     output wire [N_RO-1:0] ro_en,
     input  wire [N_RO-1:0] ro_out
@@ -34,7 +34,7 @@ module rt_core #(
     // Reset: async assert, sync release
     reg [1:0] rst_sync;
     always @(posedge ref_clk or negedge rst_n_pad)
-        if (!rst_n_pad) rst_sync <= 2'b00; else rst_sync <= {rst_sync[0], 1'b1};
+        if (!rst_n_pad) rst_sync <= 2'b00; else rst_sync <= {rst_sync[0], rst_n_pad};
     wire rst_n = rst_sync[1];
 
     // SPI
@@ -93,6 +93,7 @@ module rt_core #(
     end
 
     // Measurement engine
+    wire        trng_bit;
     wire        busy, timeout, ovf_a, ovf_b, puf_bit, trng_valid, trng_ovf;
     wire [19:0] count_a, count_b;
     wire [7:0]  trng_data;
@@ -109,6 +110,8 @@ module rt_core #(
         .trng_data(trng_data), .trng_valid(trng_valid), .trng_ovf(trng_ovf),
         .trng_bit(trng_bit),
         .ro_en(ro_en), .ro_out(ro_out), .obs_out(obs_out));
+
+    assign aux_out = (N_D > 0) ? trng_bit : busy;
 
     // Read mux
     always @(*) begin

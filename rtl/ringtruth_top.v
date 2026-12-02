@@ -15,7 +15,7 @@ module ringtruth_top #(
     input  wire mosi,
     output wire miso,
     output wire obs_out,
-    output wire trng_bit,
+    output wire aux_out,
     output wire done
 );
     // M1 needs only bank A, so its RO mux is 8 wide.
@@ -25,7 +25,7 @@ module ringtruth_top #(
     rt_core #(.N_RO(N_RO), .D_BASE(80), .N_D(EN_D ? 4 : 0), .PAIR(EN_C)) u_core (
         .ref_clk(ref_clk), .rst_n_pad(rst_n),
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso),
-        .obs_out(obs_out), .trng_bit(trng_bit), .done(done),
+        .obs_out(obs_out), .aux_out(aux_out), .done(done),
         .ro_en(ro_en), .ro_out(ro_out));
 
     ro_array #(.N_RO(N_RO), .EN_B(EN_B), .EN_C(EN_C), .EN_D(EN_D)) u_ro (

@@ -20,6 +20,6 @@ yosys -q -l "$out/yosys.log" -p "
     synth -top rt_core -flatten
     dfflibmap -liberty $C1D_LIB
     abc -liberty $C1D_LIB
-    opt_clean
+    opt_clean -purge
     write_verilog -noattr $out/rt_core.v"
 python3 "$RT_ROOT/scripts/area.py" "$C1D_LEF/core_c1d.lef" "$out/rt_core.v"
