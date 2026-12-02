@@ -14,6 +14,7 @@
 #   TECH_LEF   tech LEF (copy whose CORE site is 4.2 um wide, see scripts/pnr.sh)
 #   THREADS    router threads (default 4)
 #   PAD_CELLS  cell types that get one empty site on each side (pin access)
+#   PAD_ALL    1 = every cell gets one empty site on each side
 #   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
 #   GR_ONLY    stop after global routing and report congestion
 
@@ -137,6 +138,10 @@ foreach row [[ord::get_db_block] getRows] {
 set util [expr {$cell_area / $row_area}]
 set density [expr {min(0.95, max($density, $util + 0.05))}]
 puts [format "Row utilisation %.1f%%, placement density %.2f" [expr {100 * $util}] $density]
+if {[info exists ::env(PAD_ALL)] && $::env(PAD_ALL) eq "1"} {
+    set_placement_padding -global -left 1 -right 1
+    puts "Padding: all cells"
+}
 if {[info exists ::env(PAD_CELLS)] && $::env(PAD_CELLS) ne ""} {
     set_placement_padding -masters $::env(PAD_CELLS) -left 1 -right 1
     puts "Padding: $::env(PAD_CELLS)"
