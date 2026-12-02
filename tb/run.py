@@ -5,7 +5,10 @@
     python3 tb/run.py --m1              bank A only
     python3 tb/run.py -k test_puf_pairs one test
     python3 tb/run.py --chip            pad-level smoke test (needs the PDK)
+    python3 tb/run.py --gls             M1 synthesized netlist (needs the PDK and
+                                        build/synth/m1top from scripts/synth_core.sh)
 """
+import re
 import argparse
 import os
 import sys
@@ -22,6 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--m1", action="store_true", help="bank A only")
     ap.add_argument("--chip", action="store_true", help="pad-level test with SCL models")
+    ap.add_argument("--gls", action="store_true", help="M1 gate-level netlist")
     ap.add_argument("-k", dest="testcase", default=None)
     args = ap.parse_args()
 
@@ -32,13 +36,26 @@ def main():
     if args.chip:
         sources += [ROOT / "rtl/chip/ringtruth_chip.v", ROOT / C1D_VLOG]
         top, module = "ringtruth_chip", "test_chip"
-    build = ROOT / "tb/sim_build" / ("chip" if args.chip else "m1" if args.m1 else "full")
+    params = {"EN_B": en, "EN_C": en, "EN_D": en}
+    if args.gls:
+        # Synthesized M1 netlist; the RO rings are swapped back to behavioural
+        # models (the SCL cell models have zero delay, so a gate-level ring
+        # would never settle).
+        os.environ["RT_M1"] = os.environ["RT_GLS"] = "1"
+        netlist = (ROOT / "build/synth/m1top/ringtruth_top.v").read_text()
+        netlist = re.sub(r"module rt_ro_\w+.*?endmodule\n", "", netlist, flags=re.S)
+        gls_dir = ROOT / "tb/sim_build/gls"
+        gls_dir.mkdir(parents=True, exist_ok=True)
+        (gls_dir / "netlist.v").write_text(netlist)
+        sources = [gls_dir / "netlist.v", ROOT / "tb/models/ro_models.v", ROOT / C1D_VLOG]
+        params = {}
+    build = ROOT / "tb/sim_build" / ("gls" if args.gls else "chip" if args.chip else "m1" if args.m1 else "full")
 
     runner = get_runner("icarus")
     runner.build(
         sources=sources,
         hdl_toplevel=top,
-        parameters={"EN_B": en, "EN_C": en, "EN_D": en},
+        parameters=params,
         build_args=["-g2005"],
         build_dir=build,
         always=True,

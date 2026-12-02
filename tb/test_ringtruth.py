@@ -14,6 +14,15 @@ A = dict(CHIP_ID=0x00, VERSION=0x01, CTRL=0x02, STATUS=0x03, SEL_A=0x04,
          TRNG=0x0F, TDIV=0x10, SCRATCH=0x11)
 M_SINGLE, M_PAIR, M_TRNG, M_FREE = 0, 1, 2, 3
 FULL = os.environ.get("RT_M1", "0") != "1"
+GLS = os.environ.get("RT_GLS", "0") == "1"   # synthesized netlist: no RTL internals
+
+# Bank A model half periods (tb/models/ro_models.v), used when internals are not visible.
+BANK_A_HALF = [18.0, 14.5, 22.0, 31.0, 26.0, 40.0, 35.0, 24.0]
+
+
+def ro_en(dut):
+    """RO enable vector, or None in gate-level runs."""
+    return None if GLS else int(dut.u_core.ro_en.value)
 
 BANK_A = [f"u_a{i}" for i in range(8)]
 BANK_B = [f"u_b{i}" for i in range(8)]
@@ -63,6 +72,8 @@ async def setup(dut):
 
 def ro_half(dut, flat_idx):
     """Half period (ns) of an RO model instance."""
+    if GLS:
+        return BANK_A_HALF[flat_idx]
     ro = dut.u_ro
     if flat_idx < 8:
         inst = getattr(ro, BANK_A[flat_idx])
@@ -111,7 +122,7 @@ async def test_reset_values(dut):
     assert await rd(dut, A["TDIV"]) == 15
     assert await rd(dut, A["SCRATCH"]) == 0
     assert int(dut.done.value) == 0
-    assert int(dut.u_core.ro_en.value) == 0, "an RO is running after reset"
+    assert ro_en(dut) in (0, None), "an RO is running after reset"
 
 
 @cocotb.test()
@@ -149,7 +160,7 @@ async def test_bank_a_counts(dut):
         assert abs(ca - exp) <= 2, f"RO {idx}: {ca} vs {exp:.1f}"
         assert cb == 0
         assert st & 0x12 == 0x02, f"status {st:#x}"
-        assert int(dut.u_core.ro_en.value) == 0, "RO left running"
+        assert ro_en(dut) in (0, None), "RO left running"
 
 
 @cocotb.test()
@@ -216,7 +227,7 @@ async def test_trng(dut):
         data.append(await rd(dut, A["TRNG"]))
         assert not ((await rd(dut, A["STATUS"])) & 0x04), "pop did not clear valid"
     await wr(dut, A["CTRL"], 0x80 | (M_TRNG << 1))
-    assert int(dut.u_core.ro_en.value) == 0
+    assert ro_en(dut) in (0, None)
     ones = sum(bin(x).count("1") for x in data)
     dut._log.info(f"TRNG bytes: {[hex(x) for x in data]}  ones={ones}/256")
     assert len(set(data)) > 8, "TRNG output looks stuck"
@@ -247,7 +258,7 @@ async def test_free_run_obs_out(dut):
     assert (await rd(dut, A["STATUS"])) & 1, "busy should be set in FREE mode"
     await wr(dut, A["CTRL"], 0x80 | (k << 3))
     await ClockCycles(dut.ref_clk, 4)
-    assert int(dut.u_core.ro_en.value) == 0
+    assert ro_en(dut) in (0, None)
     assert not ((await rd(dut, A["STATUS"])) & 1)
 
 
@@ -258,17 +269,17 @@ async def test_abort(dut):
     await wr(dut, A["WIN_L"], 0xFF, 0xFF)
     await wr(dut, A["CTRL"], 1)
     await ClockCycles(dut.ref_clk, 50)
-    assert int(dut.u_core.ro_en.value) != 0
+    assert ro_en(dut) != 0
     await wr(dut, A["CTRL"], 0x80)
     await ClockCycles(dut.ref_clk, 4)
-    assert int(dut.u_core.ro_en.value) == 0
+    assert ro_en(dut) in (0, None)
     st = await rd(dut, A["STATUS"])
     assert st & 0x03 == 0, f"status {st:#x}"
     ca, _, _ = await measure(dut, 1, 200)
     assert abs(ca - expected_count(ro_half(dut, 1), 200)) <= 2
 
 
-@cocotb.test()
+@cocotb.test(skip=GLS)
 async def test_only_one_ro_enabled(dut):
     """Only the selected RO runs during a SINGLE measurement."""
     await setup(dut)
