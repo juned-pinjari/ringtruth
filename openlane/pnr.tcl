@@ -151,12 +151,12 @@ if {$clock ne ""} {
     detailed_placement -max_displacement {2000 500}
 }
 
-fill_rows $fillers
-global_connect
 write_db $out/$design.place.odb
 
 # Routing
 set_routing_layers -signal metal1-metal2 -clock metal1-metal2
+# Compute pin access first so global routing plans around real access points.
+pin_access -bottom_routing_layer metal1 -top_routing_layer metal2
 global_route -allow_congestion -verbose -congestion_report_file $out/congestion.rpt
 if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
     puts "GR_DONE"
@@ -164,6 +164,11 @@ if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
 }
 detailed_route -output_drc $out/route_drc.rpt -top_routing_layer metal2 \
     -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 0
+
+# Fillers after routing: they carry no signal pins, and inserting thousands
+# of them before routing slows pin access badly.
+fill_rows $fillers
+global_connect
 
 write_def $out/$design.def
 write_db  $out/$design.odb
