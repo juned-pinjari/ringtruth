@@ -18,10 +18,11 @@ module ringtruth_top #(
     output wire trng_bit,
     output wire done
 );
-    localparam integer N_RO = 84;
+    // M1 needs only bank A, so its RO mux is 8 wide.
+    localparam integer N_RO = (EN_B || EN_C || EN_D) ? 84 : 8;
     wire [N_RO-1:0] ro_en, ro_out;
 
-    rt_core #(.N_RO(N_RO), .D_BASE(80), .N_D(EN_D ? 4 : 0)) u_core (
+    rt_core #(.N_RO(N_RO), .D_BASE(80), .N_D(EN_D ? 4 : 0), .PAIR(EN_C)) u_core (
         .ref_clk(ref_clk), .rst_n_pad(rst_n),
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso),
         .obs_out(obs_out), .trng_bit(trng_bit), .done(done),

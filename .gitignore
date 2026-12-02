@@ -11,3 +11,4 @@ __pycache__/
 openlane/runs/
 macros/*/runs/
 *.bundle
+build/

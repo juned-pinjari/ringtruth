@@ -7,6 +7,7 @@ module rt_core #(
     parameter integer N_RO   = 84,
     parameter integer D_BASE = 80,
     parameter integer N_D    = 4,
+    parameter integer PAIR   = 1,
     parameter [7:0]   CHIP_ID = 8'h52,
     parameter [7:0]   VERSION = 8'h01
 ) (
@@ -50,7 +51,7 @@ module rt_core #(
 
     // Registers
     reg [1:0]  mode;
-    reg [3:0]  obs_k;
+    reg [2:0]  obs_k;
     reg [6:0]  sel_a, sel_b;
     reg [15:0] window;
     reg [7:0]  trng_div;
@@ -60,7 +61,7 @@ module rt_core #(
     always @(posedge ref_clk or negedge rst_n) begin
         if (!rst_n) begin
             mode     <= 2'd0;
-            obs_k    <= 4'd4;
+            obs_k    <= 3'd4;
             sel_a    <= 7'd0;
             sel_b    <= 7'd1;
             window   <= 16'd1000;
@@ -75,7 +76,7 @@ module rt_core #(
                 case (wr_addr)
                 A_CTRL: begin
                     mode  <= wr_data[2:1];
-                    obs_k <= wr_data[6:3];
+                    obs_k <= wr_data[5:3];
                     start <= wr_data[0];
                     stop  <= wr_data[7];
                 end
@@ -93,11 +94,11 @@ module rt_core #(
 
     // Measurement engine
     wire        busy, timeout, ovf_a, ovf_b, puf_bit, trng_valid, trng_ovf;
-    wire [23:0] count_a, count_b;
+    wire [19:0] count_a, count_b;
     wire [7:0]  trng_data;
     wire        trng_pop = rd_en && (rd_addr == A_TRNG);
 
-    meas_engine #(.N_RO(N_RO), .SELW(7), .D_BASE(D_BASE), .N_D(N_D), .CW(24)) u_eng (
+    meas_engine #(.N_RO(N_RO), .SELW(7), .D_BASE(D_BASE), .N_D(N_D), .CW(20), .PAIR(PAIR)) u_eng (
         .clk(ref_clk), .rst_n(rst_n),
         .start(start), .stop(stop), .mode(mode),
         .sel_a(sel_a), .sel_b(sel_b), .window(window),
@@ -114,7 +115,7 @@ module rt_core #(
         case (rd_addr)
         A_CHIP_ID: rd_data = CHIP_ID;
         A_VERSION: rd_data = VERSION;
-        A_CTRL:    rd_data = {1'b0, obs_k, mode, busy};
+        A_CTRL:    rd_data = {2'b00, obs_k, mode, busy};
         A_STATUS:  rd_data = {ovf_b, ovf_a, trng_ovf, timeout, puf_bit,
                               trng_valid, done, busy};
         A_SEL_A:   rd_data = {1'b0, sel_a};
@@ -123,10 +124,10 @@ module rt_core #(
         A_WIN_H:   rd_data = window[15:8];
         A_CNTA0:   rd_data = count_a[7:0];
         A_CNTA1:   rd_data = count_a[15:8];
-        A_CNTA2:   rd_data = count_a[23:16];
+        A_CNTA2:   rd_data = {4'd0, count_a[19:16]};
         A_CNTB0:   rd_data = count_b[7:0];
         A_CNTB1:   rd_data = count_b[15:8];
-        A_CNTB2:   rd_data = count_b[23:16];
+        A_CNTB2:   rd_data = {4'd0, count_b[19:16]};
         A_PUF:     rd_data = {7'd0, puf_bit};
         A_TRNG:    rd_data = trng_data;
         A_TDIV:    rd_data = trng_div;

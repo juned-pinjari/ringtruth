@@ -10,21 +10,22 @@ must be running for SPI to work.
 |---|---|---|---|---|
 | 0x00 | CHIP_ID | R | 0x52 | 'R' |
 | 0x01 | VERSION | R | 0x01 | |
-| 0x02 | CTRL | R/W | 0x20 | [0] START (W1, self-clearing; reads BUSY) · [2:1] MODE · [6:3] OBS_K · [7] STOP (W1) |
+| 0x02 | CTRL | R/W | 0x20 | [0] START (W1, self-clearing; reads BUSY) · [2:1] MODE · [5:3] OBS_K · [7] STOP (W1) |
 | 0x03 | STATUS | R | 0x00 | [0] busy [1] done [2] trng_valid [3] puf_bit [4] timeout [5] trng_ovf [6] ovf_a [7] ovf_b |
 | 0x04 | SEL_A | R/W | 0x00 | RO index (see below) |
 | 0x05 | SEL_B | R/W | 0x01 | second RO, PAIR mode only |
 | 0x06 | WIN_L | R/W | 0xE8 | window length in REF_CLK cycles, low byte (0 behaves as 1) |
 | 0x07 | WIN_H | R/W | 0x03 | high byte (reset window = 1000) |
-| 0x08–0x0A | COUNT_A | R | 0 | 24-bit, little-endian |
-| 0x0B–0x0D | COUNT_B | R | 0 | 24-bit, little-endian |
+| 0x08–0x0A | COUNT_A | R | 0 | 20-bit, little-endian; valid when not busy |
+| 0x0B–0x0D | COUNT_B | R | 0 | 20-bit, little-endian; PAIR builds only |
 | 0x0E | PUF_BIT | R | 0 | [0] = COUNT_A > COUNT_B |
 | 0x0F | TRNG_DATA | R | 0 | last 8 raw bits; reading pops (clears trng_valid) |
 | 0x10 | TRNG_DIV | R/W | 15 | TRNG sample every TRNG_DIV+1 REF_CLK cycles |
 | 0x11 | SCRATCH | R/W | 0x00 | interface self-test |
 
 MODE: 0 SINGLE, 1 PAIR (PUF), 2 TRNG (runs until STOP), 3 FREE (RO SEL_A runs
-until STOP, for OBS_OUT on a scope).
+until STOP, for OBS_OUT on a scope). OBS_OUT = RO_A / 2^OBS_K (K = 0..7).
+The M1 build has no counter B and no TRNG; those registers read 0.
 
 `f_RO = 4 · COUNT / (WINDOW / f_REF)` (fixed ÷4 prescaler).
 Count accuracy ±1 (gate synchroniser latency cancels at open/close).

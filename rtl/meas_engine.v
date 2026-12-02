@@ -5,8 +5,9 @@
 //         2 TRNG    sample XOR of the TRNG ROs until STOP
 //         3 FREE    keep RO sel_a running (for OBS_OUT) until STOP
 //
-// SINGLE/PAIR: IDLE -> CLR -> SETTLE -> GATE -> DRAIN -> DIS -> LATCH -> IDLE
-// f_RO = 4 * count * f_REF / WINDOW
+// SINGLE/PAIR: IDLE -> CLR -> SETTLE -> GATE -> DRAIN -> DIS -> IDLE
+// Counts are read straight from the RO-side counters; they are static
+// once the RO is stopped. f_RO = 4 * count * f_REF / WINDOW
 `timescale 1ns/1ps
 `default_nettype none
 
@@ -15,7 +16,8 @@ module meas_engine #(
     parameter integer SELW   = 7,
     parameter integer D_BASE = 80,
     parameter integer N_D    = 4,
-    parameter integer CW     = 24,
+    parameter integer CW     = 20,
+    parameter integer PAIR   = 1,    // build counter B (PUF pair mode)
     parameter integer SETTLE = 16
 ) (
     input  wire            clk,
@@ -28,21 +30,21 @@ module meas_engine #(
     input  wire [SELW-1:0] sel_b,
     input  wire [15:0]     window,
     input  wire [7:0]      trng_div,
-    input  wire [3:0]      obs_k,
+    input  wire [2:0]      obs_k,
     input  wire            trng_pop,
 
     output reg             busy,
     output reg             done,
     output reg             timeout,
-    output reg  [CW-1:0]   count_a,
-    output reg  [CW-1:0]   count_b,
-    output reg             ovf_a,
-    output reg             ovf_b,
-    output reg             puf_bit,
-    output reg  [7:0]      trng_data,
-    output reg             trng_valid,
-    output reg             trng_ovf,
-    output reg             trng_bit,
+    output wire [CW-1:0]   count_a,
+    output wire [CW-1:0]   count_b,
+    output wire            ovf_a,
+    output wire            ovf_b,
+    output wire            puf_bit,
+    output wire [7:0]      trng_data,
+    output wire            trng_valid,
+    output wire            trng_ovf,
+    output wire            trng_bit,
 
     output reg  [N_RO-1:0] ro_en,
     input  wire [N_RO-1:0] ro_out,
@@ -51,7 +53,7 @@ module meas_engine #(
     localparam [1:0] M_SINGLE = 2'd0, M_PAIR = 2'd1, M_TRNG = 2'd2, M_FREE = 2'd3;
 
     localparam [2:0] S_IDLE  = 3'd0, S_CLR = 3'd1, S_SETTLE = 3'd2, S_GATE = 3'd3,
-                     S_DRAIN = 3'd4, S_DIS = 3'd5, S_LATCH  = 3'd6, S_RUN  = 3'd7;
+                     S_DRAIN = 3'd4, S_DIS = 3'd5, S_RUN    = 3'd7;
 
     reg [2:0]      st;
     reg [15:0]     tcnt;
@@ -75,82 +77,100 @@ module meas_engine #(
     wire ro_clk_a = (sel_a_l < N_RO) ? ro_out[sel_a_l] : 1'b0;
     wire ro_clk_b = (sel_b_l < N_RO) ? ro_out[sel_b_l] : 1'b0;
 
-    wire [CW-1:0] cnt_a_raw, cnt_b_raw;
-    wire          ovf_a_raw, ovf_b_raw;
-    wire          ack_a, ack_b, ack_a_s, ack_b_s;
+    wire ack_a, ack_b, ack_a_s, ack_b_s;
 
     ro_counter #(.CW(CW)) u_cnt_a (
         .ro_clk(ro_clk_a), .clr(clr), .gate(gate),
-        .count(cnt_a_raw), .ovf(ovf_a_raw), .gate_ack(ack_a));
+        .count(count_a), .ovf(ovf_a), .gate_ack(ack_a));
 
-    ro_counter #(.CW(CW)) u_cnt_b (
-        .ro_clk(ro_clk_b), .clr(clr), .gate(gate_b),
-        .count(cnt_b_raw), .ovf(ovf_b_raw), .gate_ack(ack_b));
+    generate
+        if (PAIR) begin : g_cnt_b
+            ro_counter #(.CW(CW)) u_cnt_b (
+                .ro_clk(ro_clk_b), .clr(clr), .gate(gate_b),
+                .count(count_b), .ovf(ovf_b), .gate_ack(ack_b));
+        end else begin : g_no_cnt_b
+            assign count_b = {CW{1'b0}};
+            assign ovf_b   = 1'b0;
+            assign ack_b   = 1'b0;
+        end
+    endgenerate
+
+    assign puf_bit = (count_a > count_b);
 
     rt_sync #(.W(2)) u_ack_sync (
         .clk(clk), .rst_n(rst_n), .d({ack_a, ack_b}), .q({ack_a_s, ack_b_s}));
 
     // OBS_OUT = RO A divided by 2^obs_k
-    reg [15:0] obs_div;
+    reg [6:0] obs_div;
     always @(posedge ro_clk_a or negedge rst_n)
-        if (!rst_n) obs_div <= 16'd0;
-        else        obs_div <= obs_div + 16'd1;
+        if (!rst_n) obs_div <= 7'd0;
+        else        obs_div <= obs_div + 7'd1;
 
-    wire [16:0] obs_taps = {obs_div, ro_clk_a};
+    wire [7:0] obs_taps = {obs_div, ro_clk_a};
     assign obs_out = obs_taps[obs_k];
 
-    // TRNG
-    wire trng_raw, trng_s;
+    // TRNG: sample the XOR of the TRNG ROs every trng_div+1 cycles.
+    wire trng_run = (st == S_RUN) && (mode_l == M_TRNG);
+
     generate
         if (N_D > 0) begin : g_trng
-            assign trng_raw = ^ro_out[D_BASE +: N_D];
+            wire       trng_s;
+            reg  [7:0] divcnt;
+            reg  [6:0] sh;
+            reg  [2:0] n;
+            reg  [7:0] data_r;
+            reg        valid_r, ovf_r, bit_r;
+            wire       tick = trng_run && (divcnt == 8'd0);
+
+            rt_sync u_sync (.clk(clk), .rst_n(rst_n),
+                            .d(^ro_out[D_BASE +: N_D]), .q(trng_s));
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    divcnt  <= 8'd0;
+                    sh      <= 7'd0;
+                    n       <= 3'd0;
+                    data_r  <= 8'd0;
+                    valid_r <= 1'b0;
+                    ovf_r   <= 1'b0;
+                    bit_r   <= 1'b0;
+                end else begin
+                    if (trng_pop)
+                        valid_r <= 1'b0;
+
+                    if (!trng_run) begin
+                        divcnt <= trng_div;
+                        n      <= 3'd0;
+                        if (start && mode == M_TRNG)
+                            ovf_r <= 1'b0;
+                    end else if (tick) begin
+                        divcnt <= trng_div;
+                        bit_r  <= trng_s;
+                        sh     <= {sh[5:0], trng_s};
+                        n      <= n + 3'd1;
+                        if (n == 3'd7) begin
+                            data_r  <= {sh, trng_s};
+                            valid_r <= 1'b1;
+                            if (valid_r && !trng_pop)
+                                ovf_r <= 1'b1;
+                        end
+                    end else begin
+                        divcnt <= divcnt - 8'd1;
+                    end
+                end
+            end
+
+            assign trng_data  = data_r;
+            assign trng_valid = valid_r;
+            assign trng_ovf   = ovf_r;
+            assign trng_bit   = bit_r;
         end else begin : g_no_trng
-            assign trng_raw = 1'b0;
+            assign trng_data  = 8'd0;
+            assign trng_valid = 1'b0;
+            assign trng_ovf   = 1'b0;
+            assign trng_bit   = 1'b0;
         end
     endgenerate
-
-    rt_sync u_trng_sync (.clk(clk), .rst_n(rst_n), .d(trng_raw), .q(trng_s));
-
-    reg  [7:0] trng_divcnt;
-    reg  [6:0] trng_sh;
-    reg  [2:0] trng_n;
-    wire       trng_run  = (st == S_RUN) && (mode_l == M_TRNG);
-    wire       trng_tick = trng_run && (trng_divcnt == 8'd0);
-
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            trng_divcnt <= 8'd0;
-            trng_sh     <= 7'd0;
-            trng_n      <= 3'd0;
-            trng_data   <= 8'd0;
-            trng_valid  <= 1'b0;
-            trng_ovf    <= 1'b0;
-            trng_bit    <= 1'b0;
-        end else begin
-            if (trng_pop)
-                trng_valid <= 1'b0;
-
-            if (!trng_run) begin
-                trng_divcnt <= trng_div;
-                trng_n      <= 3'd0;
-                if (start && mode == M_TRNG)
-                    trng_ovf <= 1'b0;
-            end else if (trng_tick) begin
-                trng_divcnt <= trng_div;
-                trng_bit    <= trng_s;
-                trng_sh     <= {trng_sh[5:0], trng_s};
-                trng_n      <= trng_n + 3'd1;
-                if (trng_n == 3'd7) begin
-                    trng_data  <= {trng_sh, trng_s};
-                    trng_valid <= 1'b1;
-                    if (trng_valid && !trng_pop)
-                        trng_ovf <= 1'b1;
-                end
-            end else begin
-                trng_divcnt <= trng_divcnt - 8'd1;
-            end
-        end
-    end
 
     // Control FSM
     always @(posedge clk or negedge rst_n) begin
@@ -168,11 +188,6 @@ module meas_engine #(
             busy    <= 1'b0;
             done    <= 1'b0;
             timeout <= 1'b0;
-            count_a <= {CW{1'b0}};
-            count_b <= {CW{1'b0}};
-            ovf_a   <= 1'b0;
-            ovf_b   <= 1'b0;
-            puf_bit <= 1'b0;
         end else if (stop && st != S_IDLE) begin
             st      <= S_IDLE;
             en_a    <= 1'b0;
@@ -184,7 +199,6 @@ module meas_engine #(
         end else begin
             case (st)
             S_IDLE: begin
-                clr <= 1'b1;
                 if (start) begin
                     mode_l  <= mode;
                     sel_a_l <= sel_a;
@@ -195,7 +209,7 @@ module meas_engine #(
                     case (mode)
                     M_TRNG:  begin en_trng <= 1'b1; st <= S_RUN; end
                     M_FREE:  begin en_a    <= 1'b1; st <= S_RUN; end
-                    default: begin tcnt <= 16'd2;   st <= S_CLR; end
+                    default: begin tcnt <= 16'd2; clr <= 1'b1; st <= S_CLR; end
                     endcase
                 end
             end
@@ -251,20 +265,13 @@ module meas_engine #(
             end
 
             S_DIS: begin
-                if (tcnt == 16'd0) st <= S_LATCH;
-                else               tcnt <= tcnt - 16'd1;
-            end
-
-            S_LATCH: begin
-                count_a <= cnt_a_raw;
-                count_b <= cnt_b_raw;
-                ovf_a   <= ovf_a_raw;
-                ovf_b   <= ovf_b_raw;
-                puf_bit <= (cnt_a_raw > cnt_b_raw);
-                done    <= 1'b1;
-                busy    <= 1'b0;
-                clr     <= 1'b1;
-                st      <= S_IDLE;
+                if (tcnt == 16'd0) begin
+                    done <= 1'b1;
+                    busy <= 1'b0;
+                    st   <= S_IDLE;
+                end else begin
+                    tcnt <= tcnt - 16'd1;
+                end
             end
 
             S_RUN: ;  // exits on stop

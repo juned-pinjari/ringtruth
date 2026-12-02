@@ -13,9 +13,9 @@ module spi_slave (
     input  wire       mosi,
     output wire       miso,
 
-    output reg        wr_en,
-    output reg  [6:0] wr_addr,
-    output reg  [7:0] wr_data,
+    output wire       wr_en,
+    output wire [6:0] wr_addr,
+    output wire [7:0] wr_data,
     output reg        rd_en,
     output wire [6:0] rd_addr,
     input  wire [7:0] rd_data
@@ -46,6 +46,11 @@ module spi_slave (
     assign rd_addr = addr;
     assign miso    = tx[7];
 
+    // Write strobe on the clock that samples the last data bit.
+    assign wr_en   = ~cs_n_s & rise & (bitcnt == 3'd7) & data_phase & rw;
+    assign wr_addr = addr;
+    assign wr_data = {sh_in, mosi_s};
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             bitcnt      <= 3'd0;
@@ -56,12 +61,8 @@ module spi_slave (
             tx          <= 8'd0;
             load_pend   <= 1'b0;
             just_loaded <= 1'b0;
-            wr_en       <= 1'b0;
-            wr_addr     <= 7'd0;
-            wr_data     <= 8'd0;
             rd_en       <= 1'b0;
         end else begin
-            wr_en <= 1'b0;
             rd_en <= 1'b0;
 
             if (cs_n_s) begin
@@ -89,14 +90,8 @@ module spi_slave (
                             data_phase <= 1'b1;
                             load_pend  <= ~sh_in[6];
                         end else begin
-                            if (rw) begin
-                                wr_en   <= 1'b1;
-                                wr_addr <= addr;
-                                wr_data <= {sh_in, mosi_s};
-                            end else begin
-                                load_pend <= 1'b1;
-                            end
-                            addr <= addr + 7'd1;
+                            load_pend <= ~rw;
+                            addr      <= addr + 7'd1;
                         end
                     end
                 end

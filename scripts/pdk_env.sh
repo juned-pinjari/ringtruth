@@ -1,0 +1,12 @@
+# Source this file: paths into the SCL C1D PDK (kept in pdk/, not in git).
+RT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PDK_TOP="${PDK_TOP:-$RT_ROOT/pdk/SCL_C1D_PDK_17092026}"
+export PDK_ROOT="$PDK_TOP/Digital_C1D/my_dtech/Open_Source_SCL_1.2micron_PDK_digital/open_source_scl_c1d/open_pdks"
+export SCL="$PDK_ROOT/sclc1d"
+export C1D_LIB="$SCL/digital_c1d/lib/c1d_core_typ.lib"
+export C1D_LEF="$SCL/digital_c1d/lef"
+export C1D_GDS="$SCL/digital_c1d/gds"
+export C1D_CDL="$SCL/digital_c1d/cdl/core_iolib_c1d.cdl"
+export C1D_VLOG="$SCL/digital_c1d/verilog/c1d.v"
+export C1D_KLAYOUT="$SCL/libs.tech/klayout"
+export C1D_FRAMES="$PDK_TOP/PadFrame_C1D/PadFrame_C1D"

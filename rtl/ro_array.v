@@ -37,7 +37,7 @@ module ro_array #(
         rt_ro_b5 u_b5 (.en(ro_en[13]), .out(ro_out[13]));
         rt_ro_b6 u_b6 (.en(ro_en[14]), .out(ro_out[14]));
         rt_ro_b7 u_b7 (.en(ro_en[15]), .out(ro_out[15]));
-    end else begin : g_no_b
+    end else if (N_RO > 8) begin : g_no_b
         assign ro_out[15:8] = 8'd0;
     end endgenerate
 
@@ -47,7 +47,7 @@ module ro_array #(
         for (k = 0; k < 64; k = k + 1) begin : g_puf
             rt_ro_puf u_puf (.en(ro_en[16+k]), .out(ro_out[16+k]));
         end
-    end else begin : g_no_c
+    end else if (N_RO > 16) begin : g_no_c
         assign ro_out[79:16] = 64'd0;
     end endgenerate
 
@@ -57,7 +57,7 @@ module ro_array #(
         rt_ro_trng1 u_t1 (.en(ro_en[81]), .out(ro_out[81]));
         rt_ro_trng2 u_t2 (.en(ro_en[82]), .out(ro_out[82]));
         rt_ro_trng3 u_t3 (.en(ro_en[83]), .out(ro_out[83]));
-    end else begin : g_no_d
+    end else if (N_RO > 80) begin : g_no_d
         assign ro_out[83:80] = 4'd0;
     end endgenerate
 endmodule
