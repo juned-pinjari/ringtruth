@@ -13,7 +13,7 @@
 #   CELL_LEF   cell LEF (on-grid copy from scripts/fix_lef_grid.py)
 #   TECH_LEF   tech LEF (copy whose CORE site is 4.2 um wide, see scripts/pnr.sh)
 #   THREADS    router threads (default 4)
-#   PAD_CELLS  cell types that get one empty site on each side (pin access)
+#   PAD_CELLS  cell types that get two empty sites on each side (pin access)
 #   PAD_ALL    1 = every cell gets one empty site on each side
 #   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
 #   GR_ONLY    stop after global routing and report congestion
@@ -143,7 +143,7 @@ if {[info exists ::env(PAD_ALL)] && $::env(PAD_ALL) eq "1"} {
     puts "Padding: all cells"
 }
 if {[info exists ::env(PAD_CELLS)] && $::env(PAD_CELLS) ne ""} {
-    set_placement_padding -masters $::env(PAD_CELLS) -left 1 -right 1
+    set_placement_padding -masters $::env(PAD_CELLS) -left 2 -right 2
     puts "Padding: $::env(PAD_CELLS)"
 }
 global_placement -density $density
