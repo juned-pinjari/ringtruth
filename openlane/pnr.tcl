@@ -20,6 +20,7 @@
 #   PIN_TCL    fixed pin positions and power-strap keep-outs (scripts/chip_plan.py)
 #   DRT_END_ITER  stop detailed routing after this many iterations; if violations
 #              remain, write $design.route.odb and exit (resume with RESUME)
+#   FINISH     1 = no routing: finish a RESUME checkpoint (fillers, outputs)
 #   RESUME     continue detailed routing from a $design.route.odb checkpoint
 
 set scl      $::env(SCL)
@@ -188,7 +189,12 @@ if {[info exists ::env(PAD_CELLS)] && $::env(PAD_CELLS) ne ""} {
     set_placement_padding -masters $::env(PAD_CELLS) -left 2 -right 2
     puts "Padding: $::env(PAD_CELLS)"
 }
-global_placement -density $density
+# GPL_ROUTABILITY=1: congestion-driven cell inflation in global placement.
+set gpl_args {}
+if {[info exists ::env(GPL_ROUTABILITY)] && $::env(GPL_ROUTABILITY) eq "1"} {
+    lappend gpl_args -routability_driven
+}
+global_placement -density $density {*}$gpl_args
 detailed_placement -max_displacement {2000 500}
 check_placement
 
@@ -219,10 +225,16 @@ if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
 set drt_args {}
 set end_iter [expr {[info exists ::env(DRT_END_ITER)] ? $::env(DRT_END_ITER) : ""}]
 if {$end_iter ne ""} { lappend drt_args -droute_end_iter $end_iter }
-detailed_route -output_drc $out/route_drc.rpt \
-    -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 1 {*}$drt_args
-write_db $out/$design.route.odb
-set drvs [detailed_route_num_drvs]
+# FINISH=1 skips routing and writes out a RESUME checkpoint as it stands
+# (sign-off DRC/LVS then decide whether it is clean).
+if {[info exists ::env(FINISH)] && $::env(FINISH) eq "1"} {
+    set drvs 0
+} else {
+    detailed_route -output_drc $out/route_drc.rpt \
+        -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 1 {*}$drt_args
+    write_db $out/$design.route.odb
+    set drvs [detailed_route_num_drvs]
+}
 puts "ROUTE_DRVS $drvs"
 if {$end_iter ne "" && $drvs > 0} {
     puts "ROUTE_PARTIAL"
