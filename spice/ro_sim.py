@@ -108,11 +108,11 @@ def netlist(stage, n, cwire_ff, corner, vdd, tstop_ns=1500):
     return "\n".join(lines) + "\n"
 
 
-def simulate(stage, n, cwire_ff=0.0, corner="NOM", vdd=5.0, timeout=300):
+def simulate(stage, n, cwire_ff=0.0, corner="NOM", vdd=5.0, timeout=1200):
     """Return frequency in MHz (None if it did not oscillate or timed out)."""
     if STAGES[stage][3] and n % 2:
         raise ValueError("inverting chain length must be even (the NAND adds the odd inversion)")
-    for tstop in (1500, 6000):
+    for tstop in (1500, 3000, 6000):
         with tempfile.TemporaryDirectory() as d:
             cir = Path(d) / "ro.cir"
             cir.write_text(netlist(stage, n, cwire_ff, corner, vdd, tstop))
