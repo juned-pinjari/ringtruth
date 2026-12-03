@@ -32,7 +32,12 @@ import klayout.db as db
 
 GRID = 0.005
 METALS = {"metal1": (8, 0), "metal2": (10, 0)}
-VIA, CONTACT, POLY = (9, 0), (7, 0), (4, 0)
+VIA, CONTACT, POLY, DIFF = (9, 0), (7, 0), (4, 0), (2, 0)
+# DIFF_EDGES=1: also block via1 along diffusion edges (SCL guideline 6:
+# no via straddling a diffusion edge). The router keeps cut spacing to the
+# blockage, so vias end up fully on or fully off diffusion.
+import os
+DIFF_EDGES = os.environ.get("DIFF_EDGES", "0") == "1"
 RECT = re.compile(r"RECT\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)")
 
 
@@ -148,6 +153,9 @@ def rebuild(name, body, layout):
             obs += f"      LAYER {k} ;\n{fmt(boxes(rest, dbu))}"
     via_block = (reg(CONTACT) + poly_blockage(reg(POLY), reg(CONTACT), pins, dbu)
                  + region(rects(old_obs, "via1"), dbu)) & db.Region(cell.bbox())
+    if DIFF_EDGES:
+        diff = reg(DIFF)
+        via_block += (diff - diff.sized(-int(round(0.005 / dbu)))) & db.Region(cell.bbox())
     if not via_block.is_empty():
         obs += f"      LAYER via1 ;\n{fmt(boxes(via_block, dbu))}"
 
