@@ -36,6 +36,20 @@ The M1 chip is taped out as silicon number **OS0347** (GDS md5 in [gds/](gds/)).
 | Pad cells, transistor level (all corners, 4.5–5.5 V) | SPI path margin > 230 ns; rail current density < 0.3 mA/µm |
 | Grid / origin / die | 5 nm grid, origin (0,0), 4000 × 4000 µm |
 
+## Layout
+
+<p align="center"><img src="docs/img/chip_layout.png" width="600" alt="Full chip: SCL 4x4 mm pad frame with the RingTruth core"></p>
+
+The full 4 × 4 mm chip: SCL's standard 40-pad frame, the routed core in the
+middle and the silicon-number block at the top. Rendered from the final GDS.
+
+| | |
+|---|---|
+| <img src="docs/img/block_layout.png" width="400"><br>**Core block, placed and routed.** 3.3 × 3.3 mm, metal1 (blue) and metal2 (red); logic sits near the centre, filler cells elsewhere. | <img src="docs/img/placement_rings.png" width="400"><br>**The 8 ring oscillators.** Each colour is one ring (a0–a7). Placement keeps each ring compact, next to the select logic. |
+| <img src="docs/img/clock_tree.png" width="400"><br>**Clock tree.** REF_CLK from the bottom pad, buffered by CTS to every flip-flop. | <img src="docs/img/power_grid.png" width="400"><br>**Power grid.** Metal1/metal2 core ring with a metal1 rail on every cell row, fed from the top and bottom supply pads. |
+| <img src="docs/img/heatmap_routing_congestion.png" width="400"><br>**Routing congestion** (global routing). With only two metal layers the logic area runs near full capacity, which is why the core moved to a 4 × 4 mm die. | <img src="docs/img/heatmap_power_density.png" width="400"><br>**Power density** of the synchronous logic at a 4 MHz REF_CLK (OpenSTA, 10 % input activity). The rings, which run only one at a time, are not included. |
+| <img src="docs/img/heatmap_pin_density.png" width="400"><br>**Pin density.** | |
+
 ## The chip
 
 | | |
