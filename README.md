@@ -18,7 +18,7 @@ Silicon measurements across dies, supply voltages and process corners can then
 be compared directly with these predictions.
 
 Full spec: [project.md](project.md) · Register map: [docs/regmap.md](docs/regmap.md) ·
-Pin map: [docs/pinmap.md](docs/pinmap.md) · Predictions: [data/predictions.csv](data/predictions.csv)
+Pin map: [docs/pinmap.md](docs/pinmap.md) · I/O and power checks: [docs/io_power_check.md](docs/io_power_check.md) · Predictions: [data/predictions.csv](data/predictions.csv)
 
 ## Status
 
@@ -33,6 +33,7 @@ The M1 chip is taped out as silicon number **OS0347** (GDS md5 in [gds/](gds/)).
 | Full-chip DRC (frame + core + silicon-number block) | clean, same advisory guideline only |
 | Full-chip LVS, SCL KLayout deck | netlists match |
 | STA (REF_CLK 4 MHz) | setup slack 226.5 ns, hold slack 2.15 ns |
+| Pad cells, transistor level (all corners, 4.5–5.5 V) | SPI path margin > 230 ns; rail current density < 0.3 mA/µm |
 | Grid / origin / die | 5 nm grid, origin (0,0), 4000 × 4000 µm |
 
 ## The chip
@@ -170,5 +171,8 @@ gds/        final GDS md5 (the GDS contains SCL library cells and is not committ
 
 - Silicon bring-up: an iCE40 board drives REF_CLK and SPI. A script sweeps
   every ring across window lengths and VDD, then writes `data/measurements.csv`.
+  The inputs switch at up to 3.5 V and the outputs swing to 5 V, so the board
+  needs level shifting between the chip and the 3.3 V FPGA
+  ([details](docs/io_power_check.md)).
 - Banks B–D (path-replica rings, 64-ring PUF, TRNG) are in the RTL and pass
   their tests. They are left for a larger die or a later shuttle.
