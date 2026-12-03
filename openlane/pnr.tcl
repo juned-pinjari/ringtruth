@@ -18,6 +18,9 @@
 #   ROW_PITCH  row pitch in um, a multiple of 4.2 (default 100.8)
 #   GR_ONLY    stop after global routing and report congestion
 #   PIN_TCL    fixed pin positions and power-strap keep-outs (scripts/chip_plan.py)
+#   DRT_END_ITER  stop detailed routing after this many iterations; if violations
+#              remain, write $design.route.odb and exit (resume with RESUME)
+#   RESUME     continue detailed routing from a $design.route.odb checkpoint
 
 set scl      $::env(SCL)
 set design   $::env(DESIGN)
@@ -72,14 +75,21 @@ file mkdir $out
 set_thread_count [expr {[info exists ::env(THREADS)] ? $::env(THREADS) : 4}]
 
 read_liberty $lib
-read_lef $::env(TECH_LEF)
-read_lef $::env(CELL_LEF)
-read_verilog $::env(NETLIST)
-link_design $design
+set resume [expr {[info exists ::env(RESUME)] ? $::env(RESUME) : ""}]
+if {$resume ne ""} {
+    read_db $resume
+} else {
+    read_lef $::env(TECH_LEF)
+    read_lef $::env(CELL_LEF)
+    read_verilog $::env(NETLIST)
+    link_design $design
+}
 
 if {$clock ne ""} {
     create_clock -name clk -period $period [get_ports $clock]
 }
+
+if {$resume eq ""} {
 
 # Floorplan: power ring sits in the 40 um margin.
 set m 40
@@ -199,8 +209,25 @@ if {[info exists ::env(GR_ONLY)] && $::env(GR_ONLY) eq "1"} {
     puts "GR_DONE"
     exit
 }
+} else {
+    if {$clock ne ""} { set_propagated_clock [all_clocks] }
+    set_routing_layers -signal metal1-metal2 -clock metal1-metal2
+}
+
+# Detailed routing, optionally in chunks: a checkpoint is written after each
+# call so a long route can continue from where it stopped.
+set drt_args {}
+set end_iter [expr {[info exists ::env(DRT_END_ITER)] ? $::env(DRT_END_ITER) : ""}]
+if {$end_iter ne ""} { lappend drt_args -droute_end_iter $end_iter }
 detailed_route -output_drc $out/route_drc.rpt \
-    -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 1
+    -via_in_pin_bottom_layer metal1 -via_in_pin_top_layer metal2 -verbose 1 {*}$drt_args
+write_db $out/$design.route.odb
+set drvs [detailed_route_num_drvs]
+puts "ROUTE_DRVS $drvs"
+if {$end_iter ne "" && $drvs > 0} {
+    puts "ROUTE_PARTIAL"
+    exit
+}
 
 # Fillers after routing: they carry no signal pins, and inserting thousands
 # of them before routing slows pin access badly.
