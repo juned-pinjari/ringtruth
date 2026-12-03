@@ -32,9 +32,12 @@ def def_pins(text):
     """Block pin centres (die coordinates) from the DEF PINS section."""
     pins = {}
     sec = re.search(r"^PINS.*?^END PINS", text, re.S | re.M).group(0)
-    for m in re.finditer(r"-\s+(\w+)\s+\+ NET.*?LAYER\s+(\w+)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+"
-                         r"\(\s*(-?\d+)\s+(-?\d+)\s*\).*?PLACED\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)",
-                         sec, re.S):
+    for entry in re.split(r"\n\s*-\s+", sec)[1:]:
+        m = re.match(r"(\w+).*?LAYER\s+(\w+)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)\s+"
+                     r"\(\s*(-?\d+)\s+(-?\d+)\s*\).*?(?:PLACED|FIXED)\s+\(\s*(-?\d+)\s+(-?\d+)\s*\)",
+                     entry, re.S)
+        if not m or "USE SIGNAL" not in entry:
+            continue
         name, layer = m.group(1), m.group(2)
         x0, y0, x1, y1, px, py = (int(v) / 1000 for v in m.groups()[2:])
         pins[name] = (layer, ORIGIN + px + (x0 + x1) / 2, ORIGIN + py + (y0 + y1) / 2)
@@ -97,6 +100,14 @@ def main():
             labels[s.text_string] = (s.text_dpos.x, s.text_dpos.y) if hasattr(s, "text_dpos") \
                 else (s.text_pos.x * ly.dbu, s.text_pos.y * ly.dbu)
 
+    # Chip pins: the frame's bond-pad and supply labels, repeated in the top cell.
+    for li in ly.layer_indexes():
+        for s in frame.shapes(li).each():
+            if s.is_text() and re.fullmatch(r"PAD\d+|VDD|VSS", s.text_string):
+                txt = s.text.dup()
+                txt.x, txt.y = (round(v / 5) * 5 for v in (txt.x, txt.y))  # 5 nm grid
+                top.shapes(li).insert(txt)
+
     deftext = open(block_def).read()
     bpins = def_pins(deftext)
     shapes = {k: [] for k in (M1, VIA1, M2)}
@@ -147,20 +158,37 @@ def main():
     print(f"wrote {gds}")
 
 
+INCLUDE = re.compile(r"^\.include\s+(\S+)\s*$", re.M | re.I)
+SUBCKT = re.compile(r"^\.subckt\s+(\S+).*?^\.ends\b[^\n]*\n?", re.M | re.I | re.S)
+
+
+def merged_library(paths):
+    """Cell subcircuits from several library CDLs; the first definition of a cell wins
+    (the pad library comes first, matching the frame-level LVS)."""
+    seen, out = set(), []
+    for path in paths:
+        for m in SUBCKT.finditer(open(path).read()):
+            if m.group(1).upper() not in seen:
+                seen.add(m.group(1).upper())
+                out.append(m.group(0).rstrip() + "\n")
+    return "".join(out)
+
+
 def write_cdl(frame_cdl, block_cdl, dst, top_name):
     ftext, btext = open(frame_cdl).read(), open(block_cdl).read()
+    libs = INCLUDE.findall(ftext) + INCLUDE.findall(btext)
     fports = re.search(r"^\.SUBCKT\s+\S+\s+(.*)$", ftext, re.M | re.I).group(1).split()
     bports = re.search(r"^\.SUBCKT\s+ringtruth_block\s+(.*)$", btext, re.M | re.I).group(1).split()
     net_of = {v: k for k, v in PAD_NET.items()}
     frame_nets = [net_of.get(p, p) for p in fports]
     pads = [f"PAD{i}" for i in range(1, 33)]
-    lines = [f".INCLUDE {os.path.abspath(frame_cdl)}", f".INCLUDE {os.path.abspath(block_cdl)}", "",
-             f".SUBCKT {top_name} {' '.join(pads)} VDD VSS",
-             f"Xframe {' '.join(frame_nets)} frame4mmx4mm",
-             f"Xcore {' '.join(bports)} ringtruth_block",
-             ".ENDS"]
-    open(dst, "w").write("\n".join(lines) + "\n")
-
+    top = [f".SUBCKT {top_name} {' '.join(pads)} VDD VSS",
+           f"Xframe {' '.join(frame_nets)} frame4mmx4mm",
+           f"Xcore {' '.join(bports)} ringtruth_block",
+           ".ENDS"]
+    body = lambda text: INCLUDE.sub("", text).strip()
+    open(dst, "w").write("\n\n".join([merged_library(libs), body(ftext), body(btext),
+                                       "\n".join(top)]) + "\n")
 
 if __name__ == "__main__":
     main()
