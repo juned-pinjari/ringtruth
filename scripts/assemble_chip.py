@@ -8,7 +8,10 @@ the block's core ring, with via1 arrays onto the ring. Also writes the CDL
 netlist of the chip for LVS.
 
     python3 scripts/assemble_chip.py <frame.gds> <frame.cdl> <block.gds> <block.def>
-                                     <block.cdl> <out_dir> [top_cell]
+                                     <block.cdl> <out_dir> [top_cell] [silicon_no.gds]
+
+The silicon-number GDS block from SCL is placed as issued (own cell, no
+rotation or scaling) at chip_plan.SN_ORIGIN.
 """
 import os
 import re
@@ -17,7 +20,7 @@ import sys
 import klayout.db as db
 
 sys.path.insert(0, os.path.dirname(__file__))
-from chip_plan import BLOCK, ORIGIN, PAD_EDGE, PINS, STRAPS  # noqa: E402
+from chip_plan import BLOCK, ORIGIN, PAD_EDGE, PINS, SN_ORIGIN, STRAPS  # noqa: E402
 
 M1, VIA1, M2 = (8, 0), (9, 0), (10, 0)
 W = 3.0            # signal wire width
@@ -83,6 +86,7 @@ def wire(points, width=W):
 def main():
     frame_gds, frame_cdl, block_gds, block_def, block_cdl, out = sys.argv[1:7]
     top_name = sys.argv[7] if len(sys.argv) > 7 else "OS0000"
+    sn_gds = sys.argv[8] if len(sys.argv) > 8 else None
     os.makedirs(out, exist_ok=True)
 
     ly = db.Layout()
@@ -93,6 +97,12 @@ def main():
     top = ly.create_cell(top_name)
     top.insert(db.DCellInstArray(frame.cell_index(), db.DTrans()))
     top.insert(db.DCellInstArray(block.cell_index(), db.DTrans(ORIGIN, ORIGIN)))
+    if sn_gds:
+        before = {c.cell_index() for c in ly.each_cell()}
+        ly.read(sn_gds)
+        sn = [c for c in ly.top_cells() if c.cell_index() not in before]
+        assert len(sn) == 1, "silicon-number GDS must have one top cell"
+        top.insert(db.DCellInstArray(sn[0].cell_index(), db.DTrans(*SN_ORIGIN)))
 
     labels = {}
     for s in frame.shapes(ly.layer(10, 7)).each():

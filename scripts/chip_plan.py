@@ -41,6 +41,20 @@ STRAPS = [
 ]
 
 
+# SCL silicon-number block (270 x 60 um), placed as issued in the block's top
+# channel (above the last cell row, below the core ring), clear of the top pins
+# and straps. Routing keeps SN_MARGIN away from it.
+SN_ORIGIN = (1700.0, 3490.0)
+SN_SIZE = (270.0, 60.0)
+SN_MARGIN = 15.0
+
+
+def sn_keepout():
+    """Routing keep-out around the silicon-number block, in block coordinates."""
+    x0, y0 = SN_ORIGIN[0] - ORIGIN - SN_MARGIN, SN_ORIGIN[1] - ORIGIN - SN_MARGIN
+    return x0, y0, x0 + SN_SIZE[0] + 2 * SN_MARGIN, y0 + SN_SIZE[1] + 2 * SN_MARGIN
+
+
 def pins_tcl():
     out = []
     for name, (edge, layer, pos) in PINS.items():
@@ -50,6 +64,14 @@ def pins_tcl():
                    f"-pin_size {{3.0 3.0}} -force_to_die_boundary")
     for edge, net, x0, x1 in STRAPS:
         out.append(f"lappend strap_keepout {{{edge} {net} {x0 - ORIGIN - 2:.2f} {x1 - ORIGIN + 2:.2f}}}")
+    x0, y0, x1, y1 = sn_keepout()
+    out.append("set um [ord::microns_to_dbu 1.0]")
+    out.append("foreach l {metal1 via1 metal2} {")
+    out.append("    odb::dbObstruction_create [ord::get_db_block] [[ord::get_db_tech] findLayer $l] "
+               f"[expr {{int({x0:.3f} * $um)}}] [expr {{int({y0:.3f} * $um)}}] "
+               f"[expr {{int({x1:.3f} * $um)}}] [expr {{int({y1:.3f} * $um)}}]")
+    out.append("}")
+    out.append('puts "Silicon-number keep-out: ' + f'{x0:.1f} {y0:.1f} {x1:.1f} {y1:.1f}"')
     return "\n".join(out) + "\n"
 
 
