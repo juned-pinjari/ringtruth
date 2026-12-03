@@ -12,3 +12,7 @@ openlane/runs/
 macros/*/runs/
 *.bundle
 build/
+
+# Final GDS embeds SCL library cells (licensed); kept out of git
+gds/*.gds
+gds/*_drc.txt
