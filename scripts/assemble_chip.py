@@ -17,6 +17,8 @@ import os
 import re
 import sys
 
+BLOCK_NAME = os.environ.get("BLOCK_NAME", "ringtruth_block")
+
 import klayout.db as db
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -96,7 +98,7 @@ def main():
     old_frame = frame.name
     frame.name = frame_name
     ly.read(block_gds)
-    block = ly.cell("ringtruth_block")
+    block = ly.cell(BLOCK_NAME)
     top = ly.create_cell(top_name)
     top.insert(db.DCellInstArray(frame.cell_index(), db.DTrans()))
     top.insert(db.DCellInstArray(block.cell_index(), db.DTrans(ORIGIN, ORIGIN)))
@@ -193,13 +195,13 @@ def write_cdl(frame_cdl, block_cdl, dst, top_name, old_frame="frame4mmx4mm", fra
     ftext = re.sub(rf"(?im)^(\.(?:SUBCKT|ENDS)\s+){old_frame}\b", rf"\g<1>{frame_name}", ftext)
     libs = INCLUDE.findall(ftext) + INCLUDE.findall(btext)
     fports = re.search(r"^\.SUBCKT\s+\S+\s+(.*)$", ftext, re.M | re.I).group(1).split()
-    bports = re.search(r"^\.SUBCKT\s+ringtruth_block\s+(.*)$", btext, re.M | re.I).group(1).split()
+    bports = re.search(rf"^\.SUBCKT\s+{BLOCK_NAME}\s+(.*)$", btext, re.M | re.I).group(1).split()
     net_of = {v: k for k, v in PAD_NET.items()}
     frame_nets = [net_of.get(p, p) for p in fports]
     pads = [f"PAD{i}" for i in range(1, 33)]
     top = [f".SUBCKT {top_name} {' '.join(pads)} VDD VSS",
            f"Xframe {' '.join(frame_nets)} {frame_name}",
-           f"Xcore {' '.join(bports)} ringtruth_block",
+           f"Xcore {' '.join(bports)} {BLOCK_NAME}",
            ".ENDS"]
     body = lambda text: INCLUDE.sub("", text).strip()
     open(dst, "w").write("\n\n".join([merged_library(libs), body(ftext), body(btext),
