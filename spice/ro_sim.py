@@ -93,9 +93,11 @@ def netlist(stage, n, cwire_ff, corner, vdd, tstop_ns=1500):
         for p, v in tied.items():
             conn[p] = rail[v]
         lines.append(instance(f"S{i}", stage, conn, pins))
-    if cwire_ff:
-        for i in range(n + 1):
-            lines.append(f"CW{i} n{i} 0 {cwire_ff}f")
+    # wire load: one value for every node, or a list (one per node n0..nN)
+    loads = cwire_ff if isinstance(cwire_ff, (list, tuple)) else [cwire_ff] * (n + 1)
+    for i, c in enumerate(loads):
+        if c:
+            lines.append(f"CW{i} n{i} 0 {c:.3f}f")
     lines += [
         ".options method=gear reltol=1e-4",
         f".tran 0.05n {tstop_ns}n 0 0.1n",

@@ -92,6 +92,9 @@ def main():
     ly = db.Layout()
     ly.read(frame_gds)
     frame = ly.top_cell()
+    frame_name = os.environ.get("FRAME_NAME", frame.name)   # optional new name for the customised frame
+    old_frame = frame.name
+    frame.name = frame_name
     ly.read(block_gds)
     block = ly.cell("ringtruth_block")
     top = ly.create_cell(top_name)
@@ -164,7 +167,8 @@ def main():
 
     gds = os.path.join(out, f"{top_name}.gds")
     ly.write(gds, db.SaveLayoutOptions())
-    write_cdl(frame_cdl, block_cdl, os.path.join(out, f"{top_name}.cdl"), top_name)
+    write_cdl(frame_cdl, block_cdl, os.path.join(out, f"{top_name}.cdl"), top_name,
+              old_frame, frame_name)
     print(f"wrote {gds}")
 
 
@@ -184,8 +188,9 @@ def merged_library(paths):
     return "".join(out)
 
 
-def write_cdl(frame_cdl, block_cdl, dst, top_name):
+def write_cdl(frame_cdl, block_cdl, dst, top_name, old_frame="frame4mmx4mm", frame_name="frame4mmx4mm"):
     ftext, btext = open(frame_cdl).read(), open(block_cdl).read()
+    ftext = re.sub(rf"(?im)^(\.(?:SUBCKT|ENDS)\s+){old_frame}\b", rf"\g<1>{frame_name}", ftext)
     libs = INCLUDE.findall(ftext) + INCLUDE.findall(btext)
     fports = re.search(r"^\.SUBCKT\s+\S+\s+(.*)$", ftext, re.M | re.I).group(1).split()
     bports = re.search(r"^\.SUBCKT\s+ringtruth_block\s+(.*)$", btext, re.M | re.I).group(1).split()
@@ -193,7 +198,7 @@ def write_cdl(frame_cdl, block_cdl, dst, top_name):
     frame_nets = [net_of.get(p, p) for p in fports]
     pads = [f"PAD{i}" for i in range(1, 33)]
     top = [f".SUBCKT {top_name} {' '.join(pads)} VDD VSS",
-           f"Xframe {' '.join(frame_nets)} frame4mmx4mm",
+           f"Xframe {' '.join(frame_nets)} {frame_name}",
            f"Xcore {' '.join(bports)} ringtruth_block",
            ".ENDS"]
     body = lambda text: INCLUDE.sub("", text).strip()

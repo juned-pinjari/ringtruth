@@ -6,7 +6,9 @@ lands on the filler's rail metal. Those fillers are swapped for a copy
 without metal1 (RT_<name>_NR); the rows stay powered through the followpin
 stripes, and the well/implant layers stay continuous.
 
-    python3 scripts/fix_fillers.py <in.gds> <out.gds>
+    python3 scripts/fix_fillers.py <in.gds> <out.gds> [--remove]
+
+--remove deletes those fillers instead (no custom cells; the gaps stay empty).
 """
 import sys
 
@@ -19,6 +21,7 @@ SIGNAL_MAX = 5.0 # routed paths narrower than this are signal wires
 
 def main():
     src, dst = sys.argv[1:3]
+    remove = "--remove" in sys.argv[3:]
     ly = db.Layout()
     ly.read(src)
     top = ly.top_cell()
@@ -42,6 +45,10 @@ def main():
         rails = db.Region(inst.cell.begin_shapes_rec(m1)).transformed(inst.cplx_trans)
         if (rails & near).is_empty():
             continue
+        if remove:
+            inst.delete()
+            swapped += 1
+            continue
         if name not in variants:
             nr = ly.create_cell(f"RT_{name}_NR")
             nr.copy_shapes(inst.cell)
@@ -51,7 +58,8 @@ def main():
         swapped += 1
 
     ly.write(dst)
-    print(f"{dst}: {swapped} fillers swapped for rail-less copies")
+    what = "removed" if remove else "swapped for rail-less copies"
+    print(f"{dst}: {swapped} fillers {what}")
 
 
 if __name__ == "__main__":
