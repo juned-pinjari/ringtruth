@@ -32,7 +32,7 @@ The M1 chip is taped out as silicon number **OS0347** (GDS md5 in [gds/](gds/)).
 | Block DRC, SCL deck | clean, apart from the advisory GUIDELINE-6 (via on a diffusion edge, inside library cells) |
 | Full-chip DRC (frame + core + silicon-number block) | clean, same advisory guideline only |
 | Full-chip LVS, SCL KLayout deck | netlists match |
-| STA (REF_CLK 4 MHz) | setup slack 226.5 ns, hold slack 2.15 ns |
+| STA (REF_CLK 4 MHz) | setup slack 226.5 ns, hold slack 2.01 ns |
 | Pad cells, transistor level (all corners, 4.5–5.5 V) | SPI path margin > 230 ns; rail current density < 0.3 mA/µm |
 | Grid / origin / die | 5 nm grid, origin (0,0), 4000 × 4000 µm |
 
@@ -45,7 +45,7 @@ middle and the silicon-number block at the top. Rendered from the final GDS.
 
 | | |
 |---|---|
-| <img src="docs/img/block_layout.png" width="400"><br>**Core block, placed and routed.** 3.3 × 3.3 mm, metal1 (blue) and metal2 (red); logic sits near the centre, filler cells elsewhere. | <img src="docs/img/placement_rings.png" width="400"><br>**The 8 ring oscillators.** Each colour is one ring (a0–a7). Each ring is placed as a compact cluster. |
+| <img src="docs/img/block_layout.png" width="400"><br>**Core block, placed and routed.** 3.3 × 3.3 mm, metal1 (blue) and metal2 (red); logic sits near the centre, filler cells elsewhere. | <img src="docs/img/placement_rings.png" width="400"><br>**The 8 ring oscillators.** Each colour is one ring (a0–a7). Each ring is placed together, along a few adjacent rows. |
 | <img src="docs/img/clock_tree.png" width="400"><br>**Clock tree.** REF_CLK from the bottom pad, buffered by CTS to every flip-flop. | <img src="docs/img/power_grid.png" width="400"><br>**Power grid.** Metal1/metal2 core ring with a metal1 rail on every cell row, fed from the top and bottom supply pads. |
 | <img src="docs/img/heatmap_routing_congestion.png" width="400"><br>**Routing congestion** (global routing). With only two metal layers the logic area runs near full capacity, which is why the core moved to a 4 × 4 mm die. | <img src="docs/img/heatmap_power_density.png" width="400"><br>**Power density** of the synchronous logic at a 4 MHz REF_CLK (OpenSTA, 10 % input activity). The rings, which run only one at a time, are not included. |
 | <img src="docs/img/heatmap_pin_density.png" width="400"><br>**Pin density.** | |
@@ -56,7 +56,7 @@ middle and the silicon-number block at the top. Rendered from the final GDS.
 |---|---|
 | Process | SCL 1.2 µm C1D, 2 metal layers, 5 V |
 | Die | 4 × 4 mm, SCL standard 40-pad frame (CoB / 40-pin DIP) |
-| Core block | 3.3 × 3.3 mm, 1468 cell instances, 48 % utilisation |
+| Core block | 3.3 × 3.3 mm, 1472 cell instances, 48 % utilisation |
 | Rings (Bank A) | 8 rings, one per cell type: INVR01, INVR04, NND201, NOR201, DELBUF, XNR201, ADNR01, and a long INVR01 ring |
 | Measurement | 20-bit gated counter behind a ÷4 prescaler, window of 1–65535 REF_CLK cycles |
 | Interface | SPI mode 0 slave, oversampled by REF_CLK (f_SCLK ≤ f_REF / 8) |
@@ -129,7 +129,7 @@ rtl/*.v ──Yosys──▶ gate netlist (rings hand-instantiated, kept)
 | Router LEF (on-grid copy, metal rebuilt from cell GDS) | `scripts/router_lef.py`, `scripts/fix_lef_grid.py` |
 | Place and route | `scripts/pnr.sh` → `openlane/pnr.tcl` |
 | DEF → GDS, routed netlist → CDL | `scripts/def2gds.py`, `scripts/block_cdl.py` |
-| Fillers that would short to routing | `scripts/fix_fillers.py` |
+| Remove fillers that would short to routing (library cells stay unmodified) | `scripts/fix_fillers.py --remove` |
 | Mandatory via rule not checked by the deck | `scripts/check_vias.py` |
 | Chip assembly | `scripts/assemble_chip.py` |
 | DRC / LVS | `scripts/drc.sh`, `scripts/lvs.sh` |
@@ -150,7 +150,11 @@ rtl/*.v ──Yosys──▶ gate netlist (rings hand-instantiated, kept)
 - The **routed netlist** keeps each ring as gates. For gate-level simulation
   those gates are swapped for a behavioural model of the same ring.
 - **Pad outputs (OPAD02) invert**, so the block drives each output inverted.
+  As the kit requires, each OPAD02 is driven by an INVR01 that is instantiated
+  in the RTL and fixed in the cell row right under its pad, about 220 µm from it.
   Inputs use Schmitt pull-up pads (IPAD3U).
+- **Only unmodified library cells** are used. Fillers whose rails would touch a
+  route are left out; the gaps are DRC clean.
 
 ## Run it
 
