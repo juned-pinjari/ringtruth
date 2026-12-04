@@ -167,6 +167,38 @@ foreach k $strap_keepout {
     puts "Strap keep-out: $edge $net x $x0..$x1 y [expr {$ylo / double($dbu)}]..[expr {$yhi / double($dbu)}]"
 }
 
+# Output pad drivers (instances u_pad_*): fixed in the row nearest their pin,
+# centred on it, so each OPAD02 is driven by an INVR01 next to the pad.
+foreach inst [$block getInsts] {
+    if {![string match "u_pad_*" [$inst getName]]} continue
+    set bt ""
+    foreach it [$inst getITerms] {
+        if {[$it isOutputSignal] && [$it getNet] ne "NULL"} {
+            foreach b [[$it getNet] getBTerms] { set bt $b }
+        }
+    }
+    if {$bt eq ""} { puts "Pad driver [$inst getName]: no pin"; continue }
+    set pb [$bt getBBox]
+    set px [expr {([$pb xMin] + [$pb xMax]) / 2}]
+    set py [expr {([$pb yMin] + [$pb yMax]) / 2}]
+    set best ""; set bd -1
+    foreach row [$block getRows] {
+        set r [$row getBBox]
+        set d [expr {abs(([$r yMin] + [$r yMax]) / 2 - $py)}]
+        if {$bd < 0 || $d < $bd} { set bd $d; set best $row }
+    }
+    set r [$best getBBox]
+    set site [[$best getSite] getWidth]
+    set w [[$inst getMaster] getWidth]
+    set x [expr {max([$r xMin], min([$r xMax] - $w, $px - $w / 2))}]
+    set x [expr {[$r xMin] + (($x - [$r xMin]) / $site) * $site}]
+    $inst setOrient [$best getOrient]
+    $inst setLocation $x [$r yMin]
+    $inst setPlacementStatus FIRM
+    puts [format "Pad driver %s at (%.1f, %.1f), pin (%.1f, %.1f)" [$inst getName] \
+        [expr {$x / double($dbu)}] [expr {[$r yMin] / double($dbu)}] [expr {$px / double($dbu)}] [expr {$py / double($dbu)}]]
+}
+
 # Placement: target density at least 5% above the real row utilisation.
 set cell_area 0
 foreach inst [[ord::get_db_block] getInsts] {

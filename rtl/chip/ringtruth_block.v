@@ -1,5 +1,7 @@
 // Core block for the pad frame: ringtruth_top with the outputs inverted,
-// because OPAD02 inverts. The block is placed and routed on its own and
+// because OPAD02 inverts. Each output goes through an INVR01 pad driver
+// placed next to its pin (PDK note: OPAD02 is driven by INVR01).
+// The block is placed and routed on its own and
 // dropped into the frame; see docs/pinmap.md.
 `timescale 1ns/1ps
 `default_nettype none
@@ -26,10 +28,10 @@ module ringtruth_block #(
         .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso),
         .obs_out(obs_out), .aux_out(aux_out), .done(done));
 
-    assign miso_n = ~miso;
-    assign done_n = ~done;
-    assign obs_n  = ~obs_out;
-    assign aux_n  = ~aux_out;
+    (* keep *) INVR01 u_pad_miso (.IN1(miso), .OUT1(miso_n));
+    (* keep *) INVR01 u_pad_done (.IN1(done), .OUT1(done_n));
+    (* keep *) INVR01 u_pad_obs (.IN1(obs_out), .OUT1(obs_n));
+    (* keep *) INVR01 u_pad_aux (.IN1(aux_out), .OUT1(aux_n));
 endmodule
 
 `default_nettype wire
