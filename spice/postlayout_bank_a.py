@@ -76,8 +76,8 @@ def main():
     def run(job):
         r, corner, vdd = job
         key = f"{r['ro']}|{corner}|{vdd}"
-        if key not in cache:
-            f = simulate(r["cell"], int(r["stages"]), loads[r["ro"]], corner, vdd)
+        if cache.get(key) is None:
+            f = simulate(r["cell"], int(r["stages"]), loads[r["ro"]], corner, vdd, timeout=5400)
             with lock:
                 cache[key] = f
                 cache_path.write_text(json.dumps(cache, indent=1))
