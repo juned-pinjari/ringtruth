@@ -12,8 +12,10 @@ Adds spice_post_* and wire-load columns to data/predictions.csv.
     python3 spice/postlayout_bank_a.py build/pnr/blk_v4/ringtruth_block.def
 """
 import csv
+import json
 import re
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -65,10 +67,26 @@ def main():
         missing = sum(1 for i in range(n + 1) if f"u_top.u_ro.u_{tag}/n[{i}]" not in caps)
         if missing:
             print(f"{r['ro']}: {missing} ring nets not found in DEF", file=sys.stderr)
+    # Each finished simulation is cached, so an interrupted run resumes.
+    cache_path = ROOT / "build/cache" / f"post_{Path(sys.argv[1]).stem}.json"
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    lock = threading.Lock()
+
+    def run(job):
+        r, corner, vdd = job
+        key = f"{r['ro']}|{corner}|{vdd}"
+        if key not in cache:
+            f = simulate(r["cell"], int(r["stages"]), loads[r["ro"]], corner, vdd)
+            with lock:
+                cache[key] = f
+                cache_path.write_text(json.dumps(cache, indent=1))
+                print(f"{key}: {f}", flush=True)
+        return cache[key]
+
     jobs = [(r, c, v) for r in rows for c, v in POINTS]
     with ThreadPoolExecutor(4) as ex:
-        freqs = list(ex.map(lambda j: simulate(j[0]["cell"], int(j[0]["stages"]),
-                                               loads[j[0]["ro"]], j[1], j[2]), jobs))
+        freqs = list(ex.map(run, jobs))
     cols = [f"spice_post_{c.lower()}_{v:.1f}v_mhz" for c, v in POINTS]
     for i, r in enumerate(rows):
         f = freqs[i * len(POINTS):(i + 1) * len(POINTS)]
