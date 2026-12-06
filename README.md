@@ -1,90 +1,112 @@
 # RingTruth
 
-An all-digital timing-characterisation test chip on the **SCL 1.2 µm (C1D)
-open PDK**, built for the eChipHub / NIELIT (MeitY) MPW shuttle with an
-open-source flow from RTL to GDS (Yosys, OpenROAD, KLayout, ngspice).
+**How far off are the timing tools on real silicon?** RingTruth is a small test
+chip I built to answer that for the **SCL 1.2 µm (C1D)** process. It went out on
+the eChipHub / NIELIT (MeitY) MPW shuttle as silicon number **OS0347**, designed
+end to end with open-source tools (Yosys, OpenROAD, KLayout, ngspice).
 
-Ring oscillators built from different standard cells run one at a time. An
-on-chip gated counter measures each one against an external reference clock,
-and the counts are read over SPI. Every ring has three frequency predictions
-made before tape-out:
+The idea is simple. Build ring oscillators out of different standard cells,
+count how fast each one runs, and compare that with what the tools said it
+would do. Before tape-out, every ring got three predictions:
 
-1. **STA**: OpenSTA with the SCL Liberty, pre-layout.
-2. **Pre-layout SPICE**: the ring in ngspice with SCL transistor models.
-3. **Post-layout SPICE**: the same deck plus the routed wire capacitance of
-   every ring node.
+1. **STA**: OpenSTA with SCL's Liberty files, before layout.
+2. **Pre-layout SPICE**: the ring simulated in ngspice with SCL's transistor models.
+3. **Post-layout SPICE**: the same simulation, plus the real wire capacitance
+   from the routed layout.
 
-Silicon measurements across dies, supply voltages and process corners can then
-be compared directly with these predictions.
+When the parts come back, I can measure each ring across dies, supply voltages
+and corners, and see which prediction holds up.
 
-Full spec: [project.md](project.md) · Register map: [docs/regmap.md](docs/regmap.md) ·
-Pin map: [docs/pinmap.md](docs/pinmap.md) · I/O and power checks: [docs/io_power_check.md](docs/io_power_check.md) · Predictions: [data/predictions.csv](data/predictions.csv)
+[Register map](docs/regmap.md) · [Pin map](docs/pinmap.md) ·
+[I/O and power checks](docs/io_power_check.md) ·
+[Predictions (CSV)](data/predictions.csv) · [Original proposal](project.md)
 
 ## Status
 
-The M1 chip is taped out as silicon number **OS0347** (GDS md5 in [gds/](gds/)).
+Taped out as **OS0347** (GDS md5 in [gds/](gds/)).
 
 | Check | Result |
 |---|---|
 | RTL tests (cocotb + Icarus) | pass |
-| Gate-level sim of the routed netlist | 8/8 M1 tests pass |
+| Gate-level sim of the routed netlist | 8/8 tests pass |
 | Detailed route | 0 violations |
-| Block DRC, SCL deck | clean, apart from the advisory GUIDELINE-6 (via on a diffusion edge, inside library cells) |
-| Full-chip DRC (frame + core + silicon-number block) | clean, same advisory guideline only |
+| Block DRC, SCL deck | clean (only the advisory GUIDELINE-6, which sits inside SCL's own cells) |
+| Full-chip DRC (frame + core + silicon-number block) | clean, same advisory only |
 | Full-chip LVS, SCL KLayout deck | netlists match |
 | STA (REF_CLK 4 MHz) | setup slack 226.5 ns, hold slack 2.01 ns |
-| Pad cells, transistor level (all corners, 4.5–5.5 V) | SPI path margin > 230 ns; rail current density < 0.3 mA/µm |
+| Pads at transistor level (all corners, 4.5–5.5 V) | SPI margin > 230 ns, rail current density < 0.3 mA/µm |
 | Grid / origin / die | 5 nm grid, origin (0,0), 4000 × 4000 µm |
 
 ## Layout
 
 <p align="center"><img src="docs/img/chip_layout.png" width="600" alt="Full chip: SCL 4x4 mm pad frame with the RingTruth core"></p>
 
-The full 4 × 4 mm chip, from the final GDS: SCL's standard 40-pad frame, the
-routed core in the middle and the silicon-number block (yellow) at the top.
-Metal1 is blue and metal2 red; SCL's pad and standard cells are drawn as
-outlines only.
+The whole 4 × 4 mm chip from the final GDS. SCL's standard 40-pad frame runs
+around the edge, the routed core sits in the middle, and the silicon-number
+block (yellow) is at the top. Metal1 is blue and metal2 red. SCL's pads and
+standard cells are drawn as outlines only.
 
 | | |
 |---|---|
-| <img src="docs/img/block_layout.png" width="400"><br>**Core block, placed and routed.** 3.3 × 3.3 mm, metal1 (blue) and metal2 (red); logic sits near the centre, filler cells elsewhere. | <img src="docs/img/placement_rings.png" width="400"><br>**The 8 ring oscillators.** Each colour is one ring (a0–a7). Each ring is placed together, along a few adjacent rows. |
-| <img src="docs/img/clock_tree.png" width="400"><br>**Clock tree.** REF_CLK from the bottom pad, buffered by CTS to every flip-flop. | <img src="docs/img/power_grid.png" width="400"><br>**Power grid.** Metal1/metal2 core ring with a metal1 rail on every cell row, fed from the top and bottom supply pads. |
-| <img src="docs/img/heatmap_routing_congestion.png" width="400"><br>**Routing congestion** (global routing). With only two metal layers the logic area runs near full capacity, which is why the core moved to a 4 × 4 mm die. | <img src="docs/img/heatmap_power_density.png" width="400"><br>**Power density** of the synchronous logic at a 4 MHz REF_CLK (OpenSTA, 10 % input activity). The rings, which run only one at a time, are not included. |
+| <img src="docs/img/block_layout.png" width="400"><br>**Core block, placed and routed.** 3.3 × 3.3 mm, metal1 (blue) and metal2 (red). Logic sits near the centre, filler cells fill the rest. | <img src="docs/img/placement_rings.png" width="400"><br>**The 8 ring oscillators.** One colour per ring (a0–a7). Each ring stays together on a few neighbouring rows. |
+| <img src="docs/img/clock_tree.png" width="400"><br>**Clock tree.** REF_CLK comes in from the bottom pad and CTS buffers it out to every flip-flop. | <img src="docs/img/power_grid.png" width="400"><br>**Power grid.** A metal1/metal2 ring around the core and a metal1 rail on every row, fed from the top and bottom supply pads. |
+| <img src="docs/img/heatmap_routing_congestion.png" width="400"><br>**Routing congestion.** With only two metal layers the logic runs close to full capacity. This is why the core moved up to a 4 × 4 mm die. | <img src="docs/img/heatmap_power_density.png" width="400"><br>**Power density** of the clocked logic at 4 MHz (OpenSTA, 10 % input activity). The rings aren't included, since only one runs at a time. |
 | <img src="docs/img/heatmap_pin_density.png" width="400"><br>**Pin density.** | |
 
-## The chip
+## How it works
+
+```mermaid
+flowchart LR
+    host(["FPGA host"])
+    spi["SPI slave"]
+    regs["Registers"]
+    rings["8 ring oscillators<br/>a0 … a7"]
+    pre["÷4 prescaler"]
+    cnt["20-bit counter"]
+    win["Window counter"]
+    out(["DONE · OBS_OUT · AUX_OUT"])
+
+    host -- "SCLK, CS_N, MOSI" --> spi
+    spi -- MISO --> host
+    spi <--> regs
+    regs -- "one-hot enable" --> rings
+    rings --> pre --> cnt
+    host -- REF_CLK --> win
+    win -- "count gate" --> cnt
+    cnt -- COUNT --> regs
+    regs --> out
+```
+
+The host picks a ring and a window length over SPI. The window counter opens
+the gate for that many REF_CLK cycles, the ring's output (divided by 4) is
+counted, and the host reads the count back. The frequency is
+
+`f_ring = 4 · COUNT · f_REF / WINDOW`
+
+A few choices keep this safe:
+- **One ring at a time.** Each ring has a NAND gate in its loop that turns it
+  on or off.
+- **No live clock crossing.** The counter is only read after its ring has
+  stopped.
+- **Control signals** cross into the ring's clock domain through two-flop
+  synchronisers.
 
 | | |
 |---|---|
 | Process | SCL 1.2 µm C1D, 2 metal layers, 5 V |
 | Die | 4 × 4 mm, SCL standard 40-pad frame (CoB / 40-pin DIP) |
-| Core block | 3.3 × 3.3 mm, 1472 cell instances, 48 % utilisation |
-| Rings (Bank A) | 8 rings, one per cell type: INVR01, INVR04, NND201, NOR201, DELBUF, XNR201, ADNR01, and a long INVR01 ring |
-| Measurement | 20-bit gated counter behind a ÷4 prescaler, window of 1–65535 REF_CLK cycles |
-| Interface | SPI mode 0 slave, oversampled by REF_CLK (f_SCLK ≤ f_REF / 8) |
-| Pins | REF_CLK, RST_N, SCLK, CS_N, MOSI in; MISO, DONE, OBS_OUT (ring ÷ 2^k for a scope), AUX_OUT out |
-
-Only one ring runs at a time. Each ring is gated by a NAND in its loop, and
-its counter is read only after the ring has stopped, so no clock-domain
-crossing is live. Control signals cross into the ring domain through
-two-flop synchronisers.
-
-```
- SCLK/CS_N/MOSI ─▶ SPI slave ─▶ registers ─▶ RO select (one-hot enable)
- MISO ◀──────────┘                 ▲               │
-                                   │          8 ring oscillators
- REF_CLK ─▶ window counter ─▶ measurement engine ◀─┘ (÷4 prescaler, 20-bit count)
-                                   └──▶ DONE, OBS_OUT, AUX_OUT
-```
-
-`f_ring = 4 · COUNT · f_REF / WINDOW`
+| Core block | 3.3 × 3.3 mm, 1472 cells, 48 % utilisation |
+| Rings | 8, one per cell type: INVR01, INVR04, NND201, NOR201, DELBUF, XNR201, ADNR01, plus a long INVR01 ring |
+| Counter | 20 bits behind a ÷4 prescaler, window of 1–65535 REF_CLK cycles |
+| Interface | SPI mode 0, oversampled by REF_CLK (f_SCLK ≤ f_REF / 8) |
+| Pins | in: REF_CLK, RST_N, SCLK, CS_N, MOSI · out: MISO, DONE, OBS_OUT (ring ÷ 2^k, for a scope), AUX_OUT |
 
 ## Predictions
 
-Nominal corner at 5 V, in MHz. "Wire" is the total routed wire capacitance on
-the ring's nodes, taken from the routed DEF of the submitted layout and SCL's
-tech-LEF capacitance values. The full table, with 4.5 V / 5.5 V and the FAST/SLOW/FS/SF corners,
-is in [data/predictions.csv](data/predictions.csv).
+Nominal corner at 5 V, in MHz. "Wire" is the total routed capacitance on each
+ring's nodes, from the routed DEF of the submitted layout and SCL's tech-LEF
+values. The CSV has the full set: 4.5 V, 5.5 V, and the FAST, SLOW, FS and SF
+corners.
 
 | Ring | Cell × stages | STA | SPICE pre-layout | Wire (fF) | SPICE post-layout | Post vs pre |
 |---|---|---|---|---|---|---|
@@ -97,82 +119,85 @@ is in [data/predictions.csv](data/predictions.csv).
 | a6 | ADNR01 × 20 | 31.27 | 38.00 | 888 | 32.11 | -15.5 % |
 | a7 | INVR01 × 80 | 18.04 | 21.60 | 2193 | 17.11 | -20.8 % |
 
-Wiring slows every ring by 7–21 %. The 80-stage INVR01 ring (a7), with the
-weakest cell and the most wire, loses the most (21 %). The 40-stage INVR01 ring
-(a0) and the AND-NOR ring (a6) lose about 15 %, while the 4× drive INVR04 ring
-loses 8 %. STA without wire load lands within ±6 % of the post-layout values
-for every ring except a1, because the Liberty delays are already slower than
-the transistor-level simulation.
+What stands out:
+- **Wiring slows every ring by 7–21 %.** The long INVR01 ring (a7) has the
+  weakest cell and the most wire, so it loses the most. The 4× drive INVR04
+  ring (a1) shrugs most of it off and loses only 8 %.
+- **STA gets surprisingly close.** It ignores wire load completely, yet it
+  lands within ±6 % of post-layout SPICE for every ring except a1. That's
+  because SCL's Liberty delays are already pessimistic compared to the
+  transistor models, and the two errors roughly cancel.
+- **One oddity in the kit:** the SLOW corner model actually simulates slightly
+  *faster* than typical. I report the numbers as the models give them. Silicon
+  will settle which corner the parts really land in.
 
-In the kit's corner model files, the SLOW corner simulates slightly *faster*
-than typical, before and after layout. The numbers are reported as the models
-give them; silicon will show which corner the parts actually land in.
-
-STA is pre-layout and has no wire load. The kit ships no RC extraction deck,
-so the post-layout numbers use DEF wire lengths × tech-LEF capacitance per
-unit area and per edge. Via pads are counted; coupling between nets is not.
+The kit has no RC extraction deck, so the post-layout numbers use DEF wire
+lengths × tech-LEF capacitance (area and edge). Vias are counted; coupling
+between nets is not.
 
 ## Flow
 
-```
-rtl/*.v ──Yosys──▶ gate netlist (rings hand-instantiated, kept)
-        ──OpenROAD (openlane/pnr.tcl)──▶ floorplan, PDN, routability-driven placement,
-                                         global + detailed route on metal1/metal2
-        ──KLayout──▶ block GDS (real SCL cell layouts) ──▶ DRC + LVS (SCL decks)
-        ──assemble_chip.py──▶ SCL pad frame + block + pad wiring + silicon-number block
-                              ──▶ full-chip DRC + LVS ──▶ GDS + md5
+```mermaid
+flowchart TD
+    rtl["RTL (Verilog)"] --> syn["Yosys<br/>gate netlist, rings hand-instantiated and kept"]
+    syn --> pnr["OpenROAD<br/>floorplan · PDN · placement · CTS · route on metal1/metal2"]
+    pnr --> gds["KLayout<br/>block GDS with real SCL cell layouts"]
+    gds --> bsign["Block DRC + LVS<br/>SCL decks"]
+    bsign --> asm["Chip assembly<br/>pad frame + block + pad wiring + silicon-number block"]
+    asm --> csign["Full-chip DRC + LVS"]
+    csign --> out(["GDS + md5"])
 ```
 
 | Step | Script |
 |---|---|
 | Ring netlists | `scripts/gen_ro.py` |
-| Synthesis | `scripts/synth_core.sh m1block` (Liberty with dont_use: `scripts/synth_lib.py`) |
+| Synthesis | `scripts/synth_core.sh m1block` (dont_use list: `scripts/synth_lib.py`) |
 | Pad frame from SCL's stock frame | `scripts/make_frame.py` |
 | Floorplan, pin placement, keep-outs | `scripts/chip_plan.py` |
 | Router LEF (on-grid copy, metal rebuilt from cell GDS) | `scripts/router_lef.py`, `scripts/fix_lef_grid.py` |
 | Place and route | `scripts/pnr.sh` → `openlane/pnr.tcl` |
 | DEF → GDS, routed netlist → CDL | `scripts/def2gds.py`, `scripts/block_cdl.py` |
-| Remove fillers that would short to routing (library cells stay unmodified) | `scripts/fix_fillers.py --remove` |
-| Mandatory via rule not checked by the deck | `scripts/check_vias.py` |
+| Drop fillers that would short to routing (library cells stay unmodified) | `scripts/fix_fillers.py --remove` |
+| Via rule the deck doesn't check | `scripts/check_vias.py` |
 | Chip assembly | `scripts/assemble_chip.py` |
 | DRC / LVS | `scripts/drc.sh`, `scripts/lvs.sh` |
-| STA ring predictions | `sta/ro_sta.py` |
+| STA predictions | `sta/ro_sta.py` |
 | SPICE predictions | `spice/predict_bank_a.py` (pre), `spice/postlayout_bank_a.py` (post) |
 
-### Things specific to this kit
+### Things I ran into with this kit
 
-- **Two metal layers** need wide routing channels between the cell rows. The
-  M1 core would not route in a 3 × 3 mm die, so it moved to 4 × 4 mm.
-- **Detailed routing plateaued** at about 100 unresolved opens with plain
-  timing-driven placement. Routability-driven global placement fixed it:
+- **Two metal layers is tight.** Routing needs wide channels between rows. The
+  core wouldn't route in a 3 × 3 mm die, so I moved to 4 × 4 mm.
+- **The router got stuck** at around 100 open nets with plain timing-driven
+  placement. Switching to routability-driven global placement fixed it:
   0 violations in about 25 minutes.
-- **Ring loops** are combinational loops. For the STA predictions each ring
-  is generated a second time with its loop opened (`sta/ro_open/`), and
-  OpenSTA times loop_in → loop_out. In P&R the rings are asynchronous to
-  REF_CLK and are not timed.
-- The **routed netlist** keeps each ring as gates. For gate-level simulation
-  those gates are swapped for a behavioural model of the same ring.
-- **Pad outputs (OPAD02) invert**, so the block drives each output inverted.
-  As the kit requires, each OPAD02 is driven by an INVR01 that is instantiated
-  in the RTL and fixed in the cell row right under its pad, about 220 µm from it.
-  Inputs use Schmitt pull-up pads (IPAD3U).
-- **Only unmodified library cells** are used. Fillers whose rails would touch a
-  route are left out; the gaps are DRC clean.
+- **Ring oscillators are combinational loops**, and STA can't time a loop. For
+  the predictions I generate each ring a second time with the loop cut open
+  (`sta/ro_open/`) and time loop_in → loop_out. In P&R the rings run
+  asynchronously to REF_CLK and aren't timed at all.
+- **Gate-level simulation of a loop** doesn't settle, so for GLS the ring
+  gates are swapped for a behavioural model of the same ring.
+- **The output pads (OPAD02) invert**, so the block drives each one with the
+  inverted signal. As the kit requires, each pad is driven by an INVR01 placed
+  right under it in the cell row, about 220 µm away. Inputs use Schmitt
+  pull-up pads (IPAD3U).
+- **Library cells stay untouched.** Where a filler's rails would touch a route,
+  I leave that filler out instead of editing it. The gaps are DRC clean.
 
 ## Run it
 
-Tests only (no PDK needed):
+Tests only, no PDK needed:
 
 ```bash
 pip install cocotb            # 2.x
 sudo apt install iverilog     # 12.x
-python3 tb/run.py --m1        # M1 build: Bank A, SPI, measurement engine
-python3 tb/run.py             # full RTL (banks A–D)
+python3 tb/run.py --m1        # taped-out build: rings, SPI, measurement engine
+python3 tb/run.py             # full RTL, banks A–D
 ```
 
-Physical design needs the SCL C1D PDK in `pdk/` (licensed through eChipHub,
-not included here). Paths are set in `scripts/pdk_env.sh`. OpenROAD runs from
-the `openroad/orfs` docker image.
+Physical design needs the SCL C1D PDK in `pdk/`. It's licensed through
+eChipHub, so it isn't included here. Paths are set in `scripts/pdk_env.sh`, and
+OpenROAD runs from the `openroad/orfs` docker image.
 
 ## Repository
 
@@ -183,17 +208,18 @@ openlane/   OpenROAD P&R script, chip pin placement
 scripts/    synthesis, frame, floorplan, P&R, GDS, DRC/LVS, assembly
 sta/        STA ring predictions (loops opened)
 spice/      ngspice ring simulation, pre- and post-layout predictions
-data/       predictions.csv (measurements.csv after silicon)
-docs/       register map, pin map
-gds/        final GDS md5 (the GDS contains SCL library cells and is not committed)
+data/       predictions.csv (measurements.csv once silicon is back)
+docs/       register map, pin map, I/O and power checks
+gds/        final GDS md5 (the GDS has SCL library cells, so it isn't committed)
 ```
 
-## Next
+## What's next
 
-- Silicon bring-up: an iCE40 board drives REF_CLK and SPI. A script sweeps
-  every ring across window lengths and VDD, then writes `data/measurements.csv`.
-  The inputs switch at up to 3.5 V and the outputs swing to 5 V, so the board
-  needs level shifting between the chip and the 3.3 V FPGA
-  ([details](docs/io_power_check.md)).
-- Banks B–D (path-replica rings, 64-ring PUF, TRNG) are in the RTL and pass
-  their tests. They are left for a larger die or a later shuttle.
+- **Bring-up.** An iCE40 board will drive REF_CLK and SPI, sweep every ring
+  across window lengths and supply voltages, and write
+  `data/measurements.csv`. The chip's inputs switch at up to 3.5 V and its
+  outputs swing to 5 V, so the board needs level shifting to talk to a 3.3 V
+  FPGA ([details](docs/io_power_check.md)).
+- **Banks B–D** (path-replica rings, a 64-ring PUF and a TRNG) are already in
+  the RTL and pass their tests. They're waiting for a bigger die or a later
+  shuttle.
