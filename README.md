@@ -80,26 +80,27 @@ two-flop synchronisers.
 ## Predictions
 
 Nominal corner at 5 V, in MHz. "Wire" is the total routed wire capacitance on
-the ring's nodes, taken from the routed DEF and SCL's tech-LEF capacitance
-values. The full table, with 4.5 V / 5.5 V and the FAST/SLOW/FS/SF corners,
+the ring's nodes, taken from the routed DEF of the submitted layout and SCL's
+tech-LEF capacitance values. The full table, with 4.5 V / 5.5 V and the FAST/SLOW/FS/SF corners,
 is in [data/predictions.csv](data/predictions.csv).
 
 | Ring | Cell × stages | STA | SPICE pre-layout | Wire (fF) | SPICE post-layout | Post vs pre |
 |---|---|---|---|---|---|---|
-| a0 | INVR01 × 40 | 35.34 | 42.23 | 1409 | 31.94 | -24.4 % |
-| a1 | INVR04 × 40 | 37.58 | 48.84 | 1002 | 45.12 | -7.6 % |
-| a2 | NND201 × 30 | 35.07 | 36.46 | 834 | 32.77 | -10.1 % |
-| a3 | NOR201 × 20 | 19.06 | 20.57 | 851 | 19.00 | -7.6 % |
-| a4 | DELBUF × 21 | 20.00 | 22.02 | 628 | 20.40 | -7.4 % |
-| a5 | XNR201 × 16 | 19.10 | 20.82 | 765 | 19.38 | -6.9 % |
-| a6 | ADNR01 × 20 | 31.27 | 38.00 | 973 | 31.63 | -16.8 % |
-| a7 | INVR01 × 80 | 18.04 | 21.60 | 2311 | 16.93 | -21.6 % |
+| a0 | INVR01 × 40 | 35.34 | 42.23 | 765 | 35.90 | -15.0 % |
+| a1 | INVR04 × 40 | 37.58 | 48.84 | 1031 | 45.11 | -7.6 % |
+| a2 | NND201 × 30 | 35.07 | 36.46 | 770 | 33.03 | -9.4 % |
+| a3 | NOR201 × 20 | 19.06 | 20.57 | 895 | 18.93 | -8.0 % |
+| a4 | DELBUF × 21 | 20.00 | 22.02 | 902 | 19.80 | -10.1 % |
+| a5 | XNR201 × 16 | 19.10 | 20.82 | 762 | 19.38 | -6.9 % |
+| a6 | ADNR01 × 20 | 31.27 | 38.00 | 888 | 32.11 | -15.5 % |
+| a7 | INVR01 × 80 | 18.04 | 21.60 | 2193 | 17.11 | -20.8 % |
 
-Wiring slows every ring by 7–24 %. The effect is largest on rings of
-weak-drive cells with long nets: INVR01 rings lose 22–24 %, while the 4× drive
-INVR04 ring loses 8 %. STA without wire load happens to land close to the
-post-layout values for several rings, because the Liberty delays are already
-slower than the transistor-level simulation.
+Wiring slows every ring by 7–21 %. The 80-stage INVR01 ring (a7), with the
+weakest cell and the most wire, loses the most (21 %). The 40-stage INVR01 ring
+(a0) and the AND-NOR ring (a6) lose about 15 %, while the 4× drive INVR04 ring
+loses 8 %. STA without wire load lands within ±6 % of the post-layout values
+for every ring except a1, because the Liberty delays are already slower than
+the transistor-level simulation.
 
 In the kit's corner model files, the SLOW corner simulates slightly *faster*
 than typical, before and after layout. The numbers are reported as the models
