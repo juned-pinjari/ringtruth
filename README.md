@@ -40,8 +40,10 @@ The M1 chip is taped out as silicon number **OS0347** (GDS md5 in [gds/](gds/)).
 
 <p align="center"><img src="docs/img/chip_layout.png" width="600" alt="Full chip: SCL 4x4 mm pad frame with the RingTruth core"></p>
 
-The full 4 × 4 mm chip: SCL's standard 40-pad frame, the routed core in the
-middle and the silicon-number block at the top. Rendered from the final GDS.
+The full 4 × 4 mm chip, from the final GDS: SCL's standard 40-pad frame, the
+routed core in the middle and the silicon-number block (yellow) at the top.
+Metal1 is blue and metal2 red; SCL's pad and standard cells are drawn as
+outlines only.
 
 | | |
 |---|---|
