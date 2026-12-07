@@ -12,13 +12,13 @@ they match the pads' transistor netlists in the kit.
 
 ## SPICE of the I/O path
 
-Script: `spice/pad_check.py`.
-- Models: SCL corner models.
-- Input pad series resistance: the slower of the two values given in the kit.
-- Input load: the largest routed input net (REF_CLK, 900 fF).
-- Output test: a DFCL11 flip-flop drives the largest routed output net (600 fF) and OPAD02, into a 20 pF board load.
+The script is `spice/pad_check.py`. It uses SCL's corner models and the slower
+of the two input-pad series resistances given in the kit. The input load is
+the largest routed input net (REF_CLK, 900 fF). For the output, a DFCL11
+flip-flop drives the largest routed output net (600 fF) and OPAD02 into a
+20 pF board load.
 
-| Corner | VDD | VT+ (V) | VT− (V) | Input pad delay r/f (ns) | Clock → output pad r/f (ns) | Pad edge 10–90 % (ns) |
+| Corner | VDD | VT+ (V) | VT− (V) | Input pad delay r/f (ns) | Clock → output pad r/f (ns) | Pad edge 10 to 90 % (ns) |
 |---|---|---|---|---|---|---|
 | NOM | 4.5 | 2.86 | 1.33 | 3.8 / 4.6 | 8.8 / 7.1 | 6.5 |
 | NOM | 5.0 | 3.15 | 1.50 | 3.6 / 4.3 | 8.1 / 6.4 | 6.0 |
@@ -38,31 +38,33 @@ Script: `spice/pad_check.py`.
 
 ### SPI timing budget
 
-The slave oversamples SCLK with REF_CLK, using a 2-flop synchroniser and then
-edge detection. MISO therefore changes at most 3 REF_CLK periods after SCLK
-falls. At the maximum SCLK of f_REF / 8, the host samples MISO half an SCLK
-period, 4 REF_CLK periods, after the falling edge. That leaves one REF_CLK
-period of margin: 250 ns at 4 MHz.
+The slave oversamples SCLK with REF_CLK through a 2-flop synchroniser and edge
+detection, so MISO changes at most 3 REF_CLK periods after SCLK falls. At the
+maximum SCLK of f_REF / 8, the host samples MISO half an SCLK period (4 REF_CLK
+periods) after the falling edge. That leaves one REF_CLK period of margin,
+250 ns at 4 MHz.
 
-The pads use up at most 4.6 ns on the input and 8.8 ns on the output: 13.4 ns
-of the 250 ns. The SPI path has more than 230 ns of margin at every corner and
-supply voltage.
+The pads take at most 4.6 ns on the input and 8.8 ns on the output, 13.4 ns of
+the 250 ns, so the SPI path keeps more than 230 ns of margin at every corner
+and supply voltage.
 
-### Bring-up board consequences
+### What this means for the bring-up board
 
-- **Input levels.** VT+ is 2.7–3.5 V, so a 3.3 V FPGA output cannot reliably
-  drive the inputs at 5 V. Drive REF_CLK, RST_N, SCLK, CS_N and MOSI through a
-  5 V buffer with TTL input thresholds, for example 74HCT/74AHCT powered at 5 V.
-- **Output levels.** The outputs swing 0–5 V. Feed MISO, DONE, OBS_OUT and
-  AUX_OUT to the FPGA through 5 V-tolerant 3.3 V buffers (74LVC) or dividers.
-  The iCE40 inputs are not 5 V tolerant.
-- **OBS_OUT.** Output edges take about 6 ns. Use OBS_K ≥ 2, which keeps
-  OBS_OUT at or below about 12 MHz, for a clean square wave on the scope.
+VT+ is 2.7 to 3.5 V, so a 3.3 V FPGA output can't reliably drive the inputs at
+5 V. REF_CLK, RST_N, SCLK, CS_N and MOSI should go through a 5 V buffer with
+TTL input thresholds, such as a 74HCT or 74AHCT powered at 5 V.
+
+The outputs swing from 0 to 5 V and the iCE40 inputs aren't 5 V tolerant, so
+MISO, DONE, OBS_OUT and AUX_OUT need 5 V-tolerant 3.3 V buffers (74LVC) or
+dividers on the way to the FPGA.
+
+Output edges take about 6 ns. Setting OBS_K to 2 or more keeps OBS_OUT at or
+below about 12 MHz, which gives a clean square wave on a scope.
 
 ## Supply current and power rails
 
-The kit gives metal sheet resistance but no current-density limit. The check below uses 0.5 mA per µm of width, a
-conservative value for aluminium.
+The kit gives metal sheet resistance but no current-density limit, so this
+check uses 0.5 mA per µm of width, a conservative value for aluminium.
 
 Supply current of a running ring, from SPICE with routed wire load at the fast
 corner and 5.5 V:
@@ -73,15 +75,15 @@ corner and 5.5 V:
 | a0, INVR01 × 40 | 2.1 mA |
 
 At the nominal corner and 5 V, a1 draws about 3.7 mA. Only one ring runs at a
-time. The clock tree and logic at 4 MHz add a few hundred µA.
+time, and the clock tree and logic at 4 MHz add a few hundred µA.
 
 | Path | Width | Worst current | Density |
 |---|---|---|---|
-| Cell row rail (metal1 follow-pin). a1's busiest row holds 17 of its 41 cells, about 2.9 mA, mostly toward the nearer core-ring end. | 9 µm | ≤ 2.3 mA | 0.26 mA/µm |
+| Cell row rail (metal1 follow-pin). a1's busiest row holds 17 of its 41 cells, about 2.9 mA, mostly toward the nearer end of the core ring. | 9 µm | ≤ 2.3 mA | 0.26 mA/µm |
 | Core ring (metal1 and metal2 in parallel, current splits both ways) | 2 × 6 µm | ≈ 3.6 mA | 0.3 mA/µm |
-| Chip straps, pad to core ring (metal2) | 85–110 µm | 7.1 mA | < 0.1 mA/µm |
+| Chip straps, pad to core ring (metal2) | 85 to 110 µm | 7.1 mA | < 0.1 mA/µm |
 
-Every path is below the conservative limit. The estimated worst IR drop,
-summed over VDD and VSS, is about 60 mV, roughly 1 % of 5 V. That would lower
-a ring's frequency by about 1–2 %, which is small next to the 7–21 %
-pre- to post-layout shift.
+Every path stays below the conservative limit. The estimated worst IR drop,
+summed over VDD and VSS, is about 60 mV, roughly 1 % of 5 V. That would lower a
+ring's frequency by about 1 to 2 %, well under the 7 to 21 % shift between
+pre- and post-layout predictions.
