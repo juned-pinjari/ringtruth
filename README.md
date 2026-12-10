@@ -1,20 +1,21 @@
 # RingTruth
 
 RingTruth is a small test chip that measures how far the timing tools are off
-on real silicon in the SCL 1.2 µm (C1D) process. It went out on the eChipHub /
-NIELIT (MeitY) MPW shuttle as silicon number OS0347. I designed it from RTL to
-GDS with open-source tools: Yosys, OpenROAD, KLayout and ngspice.
+on real silicon in the SCL 1.2 µm (C1D) process. I submitted it to the
+eChipHub / NIELIT (MeitY) MPW shuttle as silicon number OS0347. The shuttle is
+shortlisting designs now, so fabrication isn't confirmed yet. I designed it
+from RTL to GDS with open-source tools: Yosys, OpenROAD, KLayout and ngspice.
 
 The chip holds ring oscillators built from different standard cells. It counts
 how fast each one runs, and I compare that with what the tools predicted.
-Every ring got three predictions before tape-out:
+Every ring got three predictions before submission:
 
 1. STA: OpenSTA with SCL's Liberty files, before layout.
 2. Pre-layout SPICE: the ring simulated in ngspice with SCL's transistor models.
 3. Post-layout SPICE: the same simulation plus the wire capacitance from the
    routed layout.
 
-When the parts come back, I'll measure each ring across dies, supply voltages
+If the chip is fabricated, I'll measure each ring across dies, supply voltages
 and corners and check which prediction holds up.
 
 [Register map](docs/regmap.md) · [Pin map](docs/pinmap.md) ·
@@ -23,7 +24,8 @@ and corners and check which prediction holds up.
 
 ## Status
 
-Taped out as OS0347. The GDS md5 is in [gds/](gds/).
+Submitted to the shuttle as OS0347 and waiting on shortlisting. The GDS md5
+is in [gds/](gds/).
 
 | Check | Result |
 |---|---|
@@ -188,7 +190,7 @@ Tests only, no PDK needed:
 ```bash
 pip install cocotb            # 2.x
 sudo apt install iverilog     # 12.x
-python3 tb/run.py --m1        # taped-out build: rings, SPI, measurement engine
+python3 tb/run.py --m1        # submitted build: rings, SPI, measurement engine
 python3 tb/run.py             # full RTL, banks A–D
 ```
 
@@ -205,15 +207,15 @@ openlane/   OpenROAD P&R script, chip pin placement
 scripts/    synthesis, frame, floorplan, P&R, GDS, DRC/LVS, assembly
 sta/        STA ring predictions (loops opened)
 spice/      ngspice ring simulation, pre- and post-layout predictions
-data/       predictions.csv (measurements.csv once silicon is back)
+data/       predictions.csv (measurements.csv if silicon comes back)
 docs/       register map, pin map, I/O and power checks
 gds/        final GDS md5 (the GDS has SCL library cells, so it isn't committed)
 ```
 
 ## What's next
 
-For bring-up, an iCE40 board will drive REF_CLK and SPI, sweep every ring
-across window lengths and supply voltages, and write `data/measurements.csv`.
+If the chip is fabricated, an iCE40 board will drive REF_CLK and SPI, sweep
+every ring across window lengths and supply voltages, and write `data/measurements.csv`.
 The chip's inputs switch at up to 3.5 V and its outputs swing to 5 V, so the
 board needs level shifting to talk to a 3.3 V FPGA
 ([details](docs/io_power_check.md)).

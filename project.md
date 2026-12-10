@@ -2,8 +2,8 @@
 
 SCL 1.2 µm (C1D) open PDK · eChipHub / NIELIT MPW shuttle · Juned Pinjari
 
-> This is the original design proposal. The chip that taped out is milestone
-> M1 (bank A, the measurement engine and SPI) on a 4 × 4 mm die. The README
+> This is the original design proposal. The chip submitted to the shuttle is
+> milestone M1 (bank A, the measurement engine and SPI) on a 4 × 4 mm die. The README
 > covers what was built and the sign-off results.
 
 ## 1. Summary
